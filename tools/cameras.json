@@ -1,0 +1,70 @@
+{
+  "_sobre": [
+    "Ajustes de imagem aplicados a cada camera no boot da bancada.",
+    "Existe porque REABRIR uma camera devolve foco e exposicao ao padrao do",
+    "driver, e isso ja invalidou medicao por visao varias vezes aqui: a cena",
+    "escurecia, o limiar parava de separar e a deteccao falhava sem motivo",
+    "aparente. Guardar e reaplicar no boot elimina essa classe de erro.",
+    "",
+    "camera 1 = vista de cima  (plano da mesa, placa de 87mm como regua)",
+    "camera 2 = vista lateral  (altura acima da mesa)",
+    "",
+    "BALANCO DE BRANCO: a cena tinha dominante ciano forte, e com ela a mesa branca media saturacao 137 contra 152 da peca - nenhum filtro de cor separava os dois. A 5000K a mesa cai para 37 e a peca fica em 68. Era problema de camera, nao de algoritmo."
+  ],
+  "1": {
+    "autofoco": 0,
+    "foco": 0,
+    "exposicao": -3,
+    "compensacao_luz": 0,
+    "auto_wb": 0,
+    "temperatura_wb": 5000
+  },
+  "2": {
+    "autofoco": 0,
+    "foco": 15,
+    "exposicao": -4,
+    "compensacao_luz": 0,
+    "auto_wb": 0,
+    "temperatura_wb": 5000
+  },
+  "visao": {
+    "_sobre": [
+      "Calibracao geometrica da visao na camera de cima.",
+      "",
+      "eixo_base: onde o eixo de rotacao da base cai no quadro. E o unico",
+      "ponto do braco que NAO se move quando ele gira, e por isso serve de",
+      "ancora. Medido por varredura dedicada da base (calibrar_base.py):",
+      "9 pontos, residuo 0.46 grau, instabilidade do centro 3.3% do raio.",
+      "",
+      "tcp_raio / tcp_angulo: onde fica o ponto de pega em relacao a cabeca.",
+      "Polar, nao cartesiano - e essa a razao de funcionar. A direcao e",
+      "medida a partir da linha eixo->cabeca, entao ela GIRA junto com a",
+      "base e os dois numeros ficam constantes. Uma versao anterior usava",
+      "offset (dx,dy) fixo em pixels: parecia certo numa pose e errava em",
+      "todas as outras.",
+      "",
+      "O angulo nao e zero porque a garra esta montada girada em relacao ao",
+      "plano do braco - medidos ~36 graus.",
+      "",
+      "Verificado girando a base de 1600 a 2050us: o TCP acompanhou a garra",
+      "nas quatro poses.",
+      "",
+      "ATENCAO: o POST /api/visao muda so a memoria do servidor, nao grava aqui.",
+      "Depois de recalibrar, escrever estes valores a mao ou a calibracao some",
+      "no proximo boot.",
+      "",
+      "eixo_base refeito com calibrar_base.py apos o braco esbarrar no copo:",
+      "11 pontos de 1550 a 2050us, residuo 0.70 grau, instabilidade do centro",
+      "1.2%, 10.53 us/grau. O braco se deslocou DUAS vezes na mesma sessao",
+      "(19px e 17.8px) - vale recalibrar no inicio de cada sessao ou sempre",
+      "que ele bater em alguma coisa."
+    ],
+    "camera": 1,
+    "eixo_base": [
+      387.3,
+      539.7
+    ],
+    "tcp_raio": 69.9,
+    "tcp_angulo": 37.0
+  }
+}

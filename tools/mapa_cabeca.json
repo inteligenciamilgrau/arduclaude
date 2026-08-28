@@ -1,0 +1,1064 @@
+{
+  "_sobre": "mapa empirico pose->posicao da garra nas duas cameras",
+  "roi": {
+    "1": [
+      380,
+      250,
+      950,
+      650
+    ],
+    "2": [
+      150,
+      120,
+      750,
+      600
+    ]
+  },
+  "grade": {
+    "base": [
+      1658,
+      1758,
+      1858,
+      1958
+    ],
+    "ombro": [
+      1250,
+      1350,
+      1450
+    ],
+    "cotovelo": [
+      1450,
+      1600,
+      1750
+    ]
+  },
+  "recuo_us": 120,
+  "amostras": [
+    {
+      "pose": {
+        "base": 1658,
+        "ombro": 1250,
+        "cotovelo": 1450
+      },
+      "cam1": [
+        540.6,
+        440.8,
+        202
+      ],
+      "cam2": [
+        562.2,
+        372.5,
+        656
+      ],
+      "folga_px": 123.5,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1658,
+        "ombro": 1250,
+        "cotovelo": 1600
+      },
+      "cam1": [
+        571.4,
+        421.4,
+        182
+      ],
+      "cam2": [
+        511.3,
+        376.6,
+        578
+      ],
+      "folga_px": 119.4,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1658,
+        "ombro": 1250,
+        "cotovelo": 1750
+      },
+      "cam1": [
+        603.3,
+        405.6,
+        155
+      ],
+      "cam2": [
+        461.4,
+        393.3,
+        463
+      ],
+      "folga_px": 102.7,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1658,
+        "ombro": 1350,
+        "cotovelo": 1450
+      },
+      "cam1": [
+        550.0,
+        431.7,
+        247
+      ],
+      "cam2": [
+        545.8,
+        358.0,
+        651
+      ],
+      "folga_px": 138.0,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1658,
+        "ombro": 1350,
+        "cotovelo": 1600
+      },
+      "cam1": [
+        586.4,
+        407.8,
+        211
+      ],
+      "cam2": [
+        488.6,
+        354.7,
+        769
+      ],
+      "folga_px": 141.3,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1658,
+        "ombro": 1350,
+        "cotovelo": 1750
+      },
+      "cam1": [
+        669.2,
+        368.3,
+        1676
+      ],
+      "cam2": [
+        354.1,
+        392.1,
+        2073
+      ],
+      "folga_px": 103.9,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1658,
+        "ombro": 1450,
+        "cotovelo": 1450
+      },
+      "cam1": [
+        569.4,
+        415.5,
+        238
+      ],
+      "cam2": [
+        517.6,
+        325.8,
+        777
+      ],
+      "folga_px": 170.2,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1658,
+        "ombro": 1450,
+        "cotovelo": 1600
+      },
+      "cam1": [
+        653.2,
+        363.3,
+        1794
+      ],
+      "cam2": [
+        382.0,
+        345.8,
+        2933
+      ],
+      "folga_px": 150.2,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1658,
+        "ombro": 1450,
+        "cotovelo": 1750
+      },
+      "cam1": [
+        709.0,
+        374.1,
+        3867
+      ],
+      "cam2": [
+        337.3,
+        360.5,
+        2761
+      ],
+      "folga_px": 135.5,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1758,
+        "ombro": 1250,
+        "cotovelo": 1450
+      },
+      "cam1": [
+        519.8,
+        423.9,
+        184
+      ],
+      "cam2": [
+        560.7,
+        385.7,
+        601
+      ],
+      "folga_px": 110.3,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1758,
+        "ombro": 1250,
+        "cotovelo": 1600
+      },
+      "cam1": [
+        552.5,
+        395.3,
+        183
+      ],
+      "cam2": [
+        495.6,
+        394.7,
+        603
+      ],
+      "folga_px": 101.3,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1758,
+        "ombro": 1250,
+        "cotovelo": 1750
+      },
+      "cam1": [
+        625.4,
+        347.8,
+        1606
+      ],
+      "cam2": [
+        354.2,
+        440.7,
+        2672
+      ],
+      "folga_px": 55.3,
+      "seguro_lateral": false
+    },
+    {
+      "pose": {
+        "base": 1758,
+        "ombro": 1350,
+        "cotovelo": 1450
+      },
+      "cam1": [
+        526.7,
+        410.6,
+        218
+      ],
+      "cam2": [
+        543.0,
+        369.1,
+        790
+      ],
+      "folga_px": 126.9,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1758,
+        "ombro": 1350,
+        "cotovelo": 1600
+      },
+      "cam1": [
+        560.2,
+        379.9,
+        207
+      ],
+      "cam2": [
+        476.0,
+        370.5,
+        748
+      ],
+      "folga_px": 125.5,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1758,
+        "ombro": 1350,
+        "cotovelo": 1750
+      },
+      "cam1": [
+        590.2,
+        359.3,
+        168
+      ],
+      "cam2": [
+        418.8,
+        389.2,
+        687
+      ],
+      "folga_px": 106.8,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1758,
+        "ombro": 1450,
+        "cotovelo": 1450
+      },
+      "cam1": [
+        542.4,
+        388.1,
+        213
+      ],
+      "cam2": [
+        508.7,
+        339.3,
+        787
+      ],
+      "folga_px": 156.7,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1758,
+        "ombro": 1450,
+        "cotovelo": 1600
+      },
+      "cam1": [
+        618.5,
+        327.8,
+        1768
+      ],
+      "cam2": [
+        355.8,
+        364.9,
+        3787
+      ],
+      "folga_px": 131.1,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1758,
+        "ombro": 1450,
+        "cotovelo": 1750
+      },
+      "cam1": [
+        647.8,
+        310.2,
+        1604
+      ],
+      "cam2": [
+        300.8,
+        384.4,
+        4127
+      ],
+      "folga_px": 111.6,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1858,
+        "ombro": 1250,
+        "cotovelo": 1450
+      },
+      "cam1": [
+        492.5,
+        403.6,
+        181
+      ],
+      "cam2": [
+        565.2,
+        401.5,
+        772
+      ],
+      "folga_px": 94.5,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1858,
+        "ombro": 1250,
+        "cotovelo": 1600
+      },
+      "cam1": [
+        518.2,
+        372.8,
+        158
+      ],
+      "cam2": [
+        500.0,
+        415.4,
+        751
+      ],
+      "folga_px": 80.6,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1858,
+        "ombro": 1250,
+        "cotovelo": 1750
+      },
+      "cam1": [
+        542.0,
+        352.8,
+        158
+      ],
+      "cam2": [
+        445.8,
+        437.1,
+        740
+      ],
+      "folga_px": 58.9,
+      "seguro_lateral": false
+    },
+    {
+      "pose": {
+        "base": 1858,
+        "ombro": 1350,
+        "cotovelo": 1450
+      },
+      "cam1": [
+        501.8,
+        385.2,
+        186
+      ],
+      "cam2": [
+        538.6,
+        380.2,
+        916
+      ],
+      "folga_px": 115.8,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1858,
+        "ombro": 1350,
+        "cotovelo": 1600
+      },
+      "cam1": [
+        526.6,
+        355.8,
+        185
+      ],
+      "cam2": [
+        477.7,
+        389.4,
+        899
+      ],
+      "folga_px": 106.6,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1858,
+        "ombro": 1350,
+        "cotovelo": 1750
+      },
+      "cam1": [
+        592.0,
+        302.0,
+        1525
+      ],
+      "cam2": [
+        314.7,
+        449.1,
+        3187
+      ],
+      "folga_px": 46.9,
+      "seguro_lateral": false
+    },
+    {
+      "pose": {
+        "base": 1858,
+        "ombro": 1450,
+        "cotovelo": 1450
+      },
+      "cam1": [
+        512.2,
+        363.3,
+        204
+      ],
+      "cam2": [
+        509.1,
+        350.7,
+        1132
+      ],
+      "folga_px": 145.3,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1858,
+        "ombro": 1450,
+        "cotovelo": 1600
+      },
+      "cam1": [
+        576.4,
+        297.5,
+        1634
+      ],
+      "cam2": [
+        338.2,
+        388.9,
+        4777
+      ],
+      "folga_px": 107.1,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1858,
+        "ombro": 1450,
+        "cotovelo": 1750
+      },
+      "cam1": [
+        602.5,
+        280.3,
+        1563
+      ],
+      "cam2": [
+        282.2,
+        409.6,
+        4539
+      ],
+      "folga_px": 86.4,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1958,
+        "ombro": 1250,
+        "cotovelo": 1450
+      },
+      "cam1": [
+        469.9,
+        390.3,
+        181
+      ],
+      "cam2": [
+        572.2,
+        418.8,
+        802
+      ],
+      "folga_px": 77.2,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1958,
+        "ombro": 1250,
+        "cotovelo": 1600
+      },
+      "cam1": [
+        490.8,
+        359.1,
+        177
+      ],
+      "cam2": [
+        510.7,
+        434.2,
+        836
+      ],
+      "folga_px": 61.8,
+      "seguro_lateral": false
+    },
+    {
+      "pose": {
+        "base": 1958,
+        "ombro": 1250,
+        "cotovelo": 1750
+      },
+      "cam1": [
+        509.1,
+        336.5,
+        166
+      ],
+      "cam2": [
+        457.1,
+        459.5,
+        903
+      ],
+      "folga_px": 36.5,
+      "seguro_lateral": false
+    },
+    {
+      "pose": {
+        "base": 1958,
+        "ombro": 1350,
+        "cotovelo": 1450
+      },
+      "cam1": [
+        472.3,
+        376.1,
+        187
+      ],
+      "cam2": [
+        554.8,
+        397.7,
+        825
+      ],
+      "folga_px": 98.3,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1958,
+        "ombro": 1350,
+        "cotovelo": 1600
+      },
+      "cam1": [
+        493.8,
+        340.1,
+        195
+      ],
+      "cam2": [
+        488.9,
+        409.4,
+        971
+      ],
+      "folga_px": 86.6,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1958,
+        "ombro": 1350,
+        "cotovelo": 1750
+      },
+      "cam1": [
+        552.8,
+        282.5,
+        1447
+      ],
+      "cam2": [
+        317.1,
+        479.3,
+        3839
+      ],
+      "folga_px": 16.7,
+      "seguro_lateral": false
+    },
+    {
+      "pose": {
+        "base": 1958,
+        "ombro": 1450,
+        "cotovelo": 1450
+      },
+      "cam1": [
+        481.6,
+        351.6,
+        207
+      ],
+      "cam2": [
+        523.3,
+        368.7,
+        1114
+      ],
+      "folga_px": 127.3,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1958,
+        "ombro": 1450,
+        "cotovelo": 1600
+      },
+      "cam1": [
+        503.7,
+        318.3,
+        192
+      ],
+      "cam2": [
+        454.1,
+        380.3,
+        1206
+      ],
+      "folga_px": 115.7,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1958,
+        "ombro": 1450,
+        "cotovelo": 1750
+      },
+      "cam1": [
+        556.4,
+        263.4,
+        1172
+      ],
+      "cam2": [
+        272.0,
+        453.0,
+        3964
+      ],
+      "folga_px": 43.0,
+      "seguro_lateral": false
+    },
+    {
+      "pose": {
+        "base": 1558,
+        "ombro": 1180,
+        "cotovelo": 1450
+      },
+      "cam1": [
+        545.3,
+        473.5,
+        255
+      ],
+      "cam2": [
+        587.0,
+        377.6,
+        512
+      ],
+      "folga_px": 118.4,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1558,
+        "ombro": 1180,
+        "cotovelo": 1600
+      },
+      "cam1": [
+        588.8,
+        455.6,
+        246
+      ],
+      "cam2": [
+        531.3,
+        380.0,
+        515
+      ],
+      "folga_px": 116.0,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1558,
+        "ombro": 1250,
+        "cotovelo": 1450
+      },
+      "cam1": [
+        546.5,
+        473.0,
+        290
+      ],
+      "cam2": [
+        584.8,
+        371.6,
+        572
+      ],
+      "folga_px": 124.4,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1558,
+        "ombro": 1250,
+        "cotovelo": 1600
+      },
+      "cam1": [
+        589.4,
+        454.6,
+        269
+      ],
+      "cam2": [
+        531.5,
+        367.9,
+        606
+      ],
+      "folga_px": 128.1,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1558,
+        "ombro": 1320,
+        "cotovelo": 1450
+      },
+      "cam1": [
+        561.2,
+        464.5,
+        267
+      ],
+      "cam2": [
+        567.1,
+        354.3,
+        666
+      ],
+      "folga_px": 141.7,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1558,
+        "ombro": 1320,
+        "cotovelo": 1600
+      },
+      "cam1": [
+        600.7,
+        446.8,
+        263
+      ],
+      "cam2": [
+        515.8,
+        352.4,
+        609
+      ],
+      "folga_px": 143.6,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1658,
+        "ombro": 1180,
+        "cotovelo": 1450
+      },
+      "cam1": [
+        518.4,
+        449.9,
+        220
+      ],
+      "cam2": [
+        588.7,
+        393.4,
+        549
+      ],
+      "folga_px": 102.6,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1658,
+        "ombro": 1180,
+        "cotovelo": 1600
+      },
+      "cam1": [
+        556.6,
+        425.1,
+        193
+      ],
+      "cam2": [
+        527.6,
+        397.0,
+        522
+      ],
+      "folga_px": 99.0,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1658,
+        "ombro": 1250,
+        "cotovelo": 1450
+      },
+      "cam1": [
+        528.2,
+        446.8,
+        251
+      ],
+      "cam2": [
+        578.0,
+        382.1,
+        560
+      ],
+      "folga_px": 113.9,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1658,
+        "ombro": 1250,
+        "cotovelo": 1600
+      },
+      "cam1": [
+        564.6,
+        420.3,
+        206
+      ],
+      "cam2": [
+        515.3,
+        381.6,
+        585
+      ],
+      "folga_px": 114.4,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1658,
+        "ombro": 1320,
+        "cotovelo": 1450
+      },
+      "cam1": [
+        541.1,
+        433.7,
+        232
+      ],
+      "cam2": [
+        556.3,
+        365.9,
+        685
+      ],
+      "folga_px": 130.1,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1658,
+        "ombro": 1320,
+        "cotovelo": 1600
+      },
+      "cam1": [
+        577.2,
+        408.7,
+        211
+      ],
+      "cam2": [
+        495.7,
+        366.0,
+        703
+      ],
+      "folga_px": 130.0,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1758,
+        "ombro": 1180,
+        "cotovelo": 1450
+      },
+      "cam1": [
+        497.2,
+        433.0,
+        184
+      ],
+      "cam2": [
+        590.8,
+        404.9,
+        594
+      ],
+      "folga_px": 91.1,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1758,
+        "ombro": 1180,
+        "cotovelo": 1600
+      },
+      "cam1": [
+        534.1,
+        402.1,
+        176
+      ],
+      "cam2": [
+        519.3,
+        413.5,
+        581
+      ],
+      "folga_px": 82.5,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1758,
+        "ombro": 1250,
+        "cotovelo": 1450
+      },
+      "cam1": [
+        502.2,
+        426.2,
+        180
+      ],
+      "cam2": [
+        578.1,
+        394.5,
+        628
+      ],
+      "folga_px": 101.5,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1758,
+        "ombro": 1250,
+        "cotovelo": 1600
+      },
+      "cam1": [
+        537.4,
+        393.5,
+        178
+      ],
+      "cam2": [
+        507.6,
+        398.6,
+        598
+      ],
+      "folga_px": 97.4,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1758,
+        "ombro": 1320,
+        "cotovelo": 1450
+      },
+      "cam1": [
+        513.4,
+        410.6,
+        186
+      ],
+      "cam2": [
+        553.4,
+        378.1,
+        712
+      ],
+      "folga_px": 117.9,
+      "seguro_lateral": true
+    },
+    {
+      "pose": {
+        "base": 1758,
+        "ombro": 1320,
+        "cotovelo": 1600
+      },
+      "cam1": [
+        547.8,
+        380.0,
+        181
+      ],
+      "cam2": [
+        486.3,
+        382.1,
+        709
+      ],
+      "folga_px": 113.9,
+      "seguro_lateral": true
+    }
+  ]
+}

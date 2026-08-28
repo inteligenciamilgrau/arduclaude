@@ -1,0 +1,17 @@
+# toolchain: o venv e COMPARTILHADO e mora FORA do repo (<VENV>),
+# de proposito - um venv por projeto vira bagunca com muitos projetos
+.venv/
+.pio/
+
+__pycache__/
+*.pyc
+
+# fotos e recortes de diagnostico: o fluxo de visao gera muitos, e eles
+# contam o estado de uma bancada especifica, nao do codigo
+*.jpg
+*.jpeg
+*.png
+*.bmp
+
+.vscode/
+*.tmp

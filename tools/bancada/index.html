@@ -1,0 +1,789 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>arduclaude · bancada</title>
+<style>
+  :root {
+    --bg:      #0d1117;
+    --painel:  #161b22;
+    --borda:   #262d38;
+    --texto:   #c9d1d9;
+    --fraco:   #7d8590;
+    --accent:  #ffb454;
+    --ok:      #3fb950;
+    --erro:    #f85149;
+    --azul:    #58a6ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--texto);
+    font: 14px/1.5 "Segoe UI", system-ui, sans-serif;
+  }
+
+  header {
+    display: flex; align-items: center; gap: 14px;
+    padding: 12px 20px; border-bottom: 1px solid var(--borda);
+    background: var(--painel);
+  }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; letter-spacing: .3px; }
+  header h1 span { color: var(--fraco); font-weight: 400; }
+  .estado { margin-left: auto; display: flex; align-items: center; gap: 8px;
+            font-size: 12px; color: var(--fraco); }
+  .bolinha { width: 9px; height: 9px; border-radius: 50%; background: var(--erro);
+             transition: background .2s; }
+  .bolinha.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+
+  main {
+    display: grid; grid-template-columns: minmax(0,1.6fr) minmax(340px,1fr);
+    gap: 16px; padding: 16px; height: calc(100vh - 53px);
+  }
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; height: auto; }
+  }
+
+  .painel {
+    background: var(--painel); border: 1px solid var(--borda);
+    border-radius: 10px; display: flex; flex-direction: column;
+    min-height: 0; overflow: hidden;
+  }
+  .painel > h2 {
+    margin: 0; padding: 10px 14px; font-size: 11px; font-weight: 600;
+    letter-spacing: .8px; text-transform: uppercase; color: var(--fraco);
+    border-bottom: 1px solid var(--borda);
+  }
+  .corpo { padding: 14px; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+
+  /* ---- video ---- */
+  /* as duas cameras ficam abertas juntas: uma mede altura (lateral) e a
+     outra mede posicao no plano (de cima). Ver as duas ao mesmo tempo evita
+     alternar - e cada reabertura de camera zera foco e exposicao. */
+  #videos { flex: 1; min-height: 0; display: grid; gap: 8px;
+            grid-template-columns: 1fr; }
+  #videos.duas { grid-template-columns: 1fr 1fr; }
+  .cam { position: relative; min-height: 0; }
+  .cam img {
+    width: 100%; height: 100%; min-height: 0; object-fit: contain;
+    background: #000; border-radius: 6px; display: block;
+  }
+  .cam .tag {
+    position: absolute; top: 6px; left: 8px; font-size: 10.5px;
+    letter-spacing: .4px; padding: 2px 7px; border-radius: 4px;
+    background: rgba(0,0,0,.6); color: var(--accent);
+    font-family: "Cascadia Mono", Consolas, monospace; pointer-events: none;
+  }
+  .cam.sel img { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .barra-cam { display: flex; align-items: center; gap: 10px; }
+
+  /* ---- controles da camera ---- */
+  details.ctrlcam { border-top: 1px solid var(--borda); padding-top: 8px; }
+  details.ctrlcam > summary {
+    cursor: pointer; font-size: 11px; letter-spacing: .5px;
+    text-transform: uppercase; color: var(--fraco); user-select: none;
+  }
+  details.ctrlcam > summary:hover { color: var(--accent); }
+  #ctrlCam { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px;
+             margin-top: 10px; }
+  @media (max-width: 700px) { #ctrlCam { grid-template-columns: 1fr; } }
+  .cc { font-size: 12px; }
+  .cc label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+  .cc input[type=checkbox] { accent-color: var(--accent); cursor: pointer; }
+  .cclab { display: flex; justify-content: space-between; margin-bottom: 2px; }
+  .ccv { color: var(--fraco); font-family: "Cascadia Mono", Consolas, monospace;
+         font-size: 11px; }
+  .ccdica { color: #4d545e; font-size: 10px; margin-top: 2px; }
+  #btnConfigNativa {
+    grid-column: 1 / -1; background: var(--bg); color: var(--fraco);
+    border: 1px solid var(--borda); border-radius: 6px;
+    padding: 7px 12px; font-size: 12px; cursor: pointer; margin-top: 4px;
+  }
+  #btnConfigNativa:hover { color: var(--accent); border-color: var(--accent); }
+  select, input, button { font: inherit; }
+  select, input[type=text] {
+    background: var(--bg); color: var(--texto);
+    border: 1px solid var(--borda); border-radius: 6px; padding: 7px 10px;
+  }
+  select { flex: 1; }
+  input[type=text]:focus, select:focus { outline: 1px solid var(--azul); }
+
+  /* ---- coluna direita ---- */
+  .direita { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+
+  #btnLed {
+    width: 100%; padding: 20px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--borda); background: var(--bg); color: var(--texto);
+    font-size: 15px; font-weight: 600; letter-spacing: .5px;
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+    transition: all .15s;
+  }
+  #btnLed:hover { border-color: var(--accent); }
+  #btnLed .lampada {
+    width: 14px; height: 14px; border-radius: 50%;
+    background: #30363d; transition: all .15s;
+  }
+  #btnLed.ligado { background: rgba(255,180,84,.12); border-color: var(--accent);
+                   color: var(--accent); }
+  #btnLed.ligado .lampada { background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+  #btnLed:disabled { opacity: .4; cursor: not-allowed; }
+
+  /* ---- sliders de junta ---- */
+  .junta + .junta { margin-top: 14px; }
+  .jcab { display: flex; align-items: center; gap: 8px; font-size: 12.5px;
+          margin-bottom: 4px; }
+  .jnome { font-weight: 600; text-transform: capitalize; }
+  .jval { color: var(--fraco); font-family: "Cascadia Mono", Consolas, monospace; }
+  .joff { margin-left: auto; background: var(--bg); color: var(--fraco);
+          border: 1px solid var(--borda); border-radius: 5px;
+          padding: 3px 9px; font-size: 11px; cursor: pointer; }
+  .joff:hover { color: var(--erro); border-color: var(--erro); }
+  .junta.naocal { opacity: .4; }
+  input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+  .jlim { display: flex; justify-content: space-between; font-size: 10.5px;
+          color: #4d545e; font-family: "Cascadia Mono", Consolas, monospace; }
+  .jcal { display: flex; align-items: center; gap: 7px; margin-top: 6px;
+          font-size: 11.5px; color: var(--fraco); flex-wrap: wrap; }
+  .jcal label { display: flex; align-items: center; gap: 4px; }
+  .jcal input[type=number] {
+    width: 62px; background: var(--bg); color: var(--texto);
+    border: 1px solid var(--borda); border-radius: 4px;
+    padding: 3px 5px; font-size: 11.5px;
+    font-family: "Cascadia Mono", Consolas, monospace;
+  }
+  .jcal button { background: var(--bg); color: var(--fraco);
+                 border: 1px solid var(--borda); border-radius: 5px;
+                 padding: 3px 10px; font-size: 11px; cursor: pointer; }
+  .jcal button:hover { color: var(--accent); border-color: var(--accent); }
+  .jcal .salvo { color: var(--ok); }
+  .jprevia { flex-basis: 100%; color: var(--accent);
+             font-family: "Cascadia Mono", Consolas, monospace; }
+
+  .garra-acoes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px;
+                 margin-top: 7px; }
+  .garra-acoes button {
+    background: var(--bg); color: var(--texto); border: 1px solid var(--borda);
+    border-radius: 5px; padding: 6px 10px; font-size: 12px; cursor: pointer;
+  }
+  .garra-acoes button:hover { color: var(--accent); border-color: var(--accent); }
+  .garra-acoes button.teste { color: var(--accent); border-style: dashed; }
+  .jref { margin-top: 6px; color: var(--fraco); font-size: 10.5px; }
+  details.jteste { margin-top: 6px; color: var(--fraco); font-size: 10.5px; }
+  details.jteste summary { cursor: pointer; }
+  details.jteste input[type=range] { margin-top: 6px; }
+
+  .atalhos { display: flex; gap: 6px; flex-wrap: wrap; }
+  .atalhos button {
+    background: var(--bg); color: var(--fraco); border: 1px solid var(--borda);
+    border-radius: 5px; padding: 5px 10px; font-size: 12px; cursor: pointer;
+  }
+  .atalhos button:hover { color: var(--accent); border-color: var(--accent); }
+
+  /* ---- chat ---- */
+  .chat { flex: 1; min-height: 0; }
+  #log {
+    flex: 1; overflow-y: auto; min-height: 0;
+    font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px;
+    display: flex; flex-direction: column; gap: 3px; padding-right: 4px;
+  }
+  #log .l { display: flex; gap: 8px; }
+  #log .hora { color: #4d545e; flex-shrink: 0; }
+  #log .txt { white-space: pre-wrap; word-break: break-word; }
+  #log .pc     .txt { color: var(--azul); }
+  #log .resp   .txt { color: var(--ok); }
+  #log .placa  .txt { color: var(--fraco); }
+  #log .sys    .txt { color: var(--accent); font-style: italic; }
+
+  form { display: flex; gap: 8px; margin-bottom: 10px; }
+  form input { flex: 1; }
+  form button {
+    background: var(--accent); color: #1a1200; border: none;
+    border-radius: 6px; padding: 7px 16px; font-weight: 600; cursor: pointer;
+  }
+  form button:hover { filter: brightness(1.1); }
+
+  .aviso {
+    color: var(--erro); font-size: 12px; padding: 8px 10px;
+    background: rgba(248,81,73,.1); border: 1px solid rgba(248,81,73,.3);
+    border-radius: 6px; display: none;
+  }
+  .aviso.mostrar { display: block; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>arduclaude <span>· bancada</span></h1>
+  <div class="estado">
+    <span class="bolinha" id="bolinha"></span>
+    <span id="txtEstado">conectando…</span>
+  </div>
+</header>
+
+<main>
+  <section class="painel">
+    <h2>Câmeras</h2>
+    <div class="corpo" style="flex:1">
+      <div id="videos"></div>
+      <div class="barra-cam">
+        <select id="selCam" title="qual câmera os controles abaixo ajustam"></select>
+        <button class="recarregar" id="btnRecarregar"
+                style="background:var(--bg);color:var(--fraco);border:1px solid var(--borda);border-radius:6px;padding:7px 12px;cursor:pointer">
+          recarregar
+        </button>
+      </div>
+      <details class="ctrlcam">
+        <summary>Controles da câmera selecionada</summary>
+        <div id="ctrlCam"></div>
+        <button id="btnConfigNativa">abrir configurações do driver (janela do Windows)</button>
+      </details>
+    </div>
+  </section>
+
+  <section class="direita">
+    <div class="painel">
+      <h2>LED 13</h2>
+      <div class="corpo">
+        <button id="btnLed" disabled>
+          <span class="lampada"></span><span id="txtLed">—</span>
+        </button>
+        <div class="atalhos">
+          <button data-cmd="ping">ping</button>
+          <button data-cmd="status">status</button>
+          <button data-cmd="hb on">heartbeat on</button>
+          <button data-cmd="hb off">heartbeat off</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="painel">
+      <h2>Servos</h2>
+      <div class="corpo" id="servos"></div>
+    </div>
+
+    <div class="painel chat">
+      <h2>Conversa com a placa</h2>
+      <div class="corpo" style="flex:1">
+        <div class="aviso" id="aviso"></div>
+        <form id="formChat">
+          <input type="text" id="entrada" placeholder="digite e o Arduino responde…"
+                 autocomplete="off" spellcheck="false">
+          <button type="submit">enviar</button>
+        </form>
+        <div id="log"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+let seq = 0, ledEstado = null;
+const mapaCanais = {};   // nome da junta -> canal do PCA9685
+
+const hora = t => new Date(t * 1000).toLocaleTimeString('pt-BR', { hour12: false });
+
+function addLinha(l) {
+  const log = $('#log');
+  // as novas entram no topo: so acompanha se o usuario ja estava no topo
+  const colado = log.scrollTop < 40;
+
+  const classe = l.dir === 'sys' ? 'sys'
+               : l.dir === 'pc'  ? 'pc'
+               : l.txt.startsWith('< ') ? 'resp' : 'placa';
+  const seta   = l.dir === 'sys' ? '--' : l.dir === 'pc' ? '>>' : '  ';
+  const div = document.createElement('div');
+  div.className = 'l ' + classe;
+  div.innerHTML = `<span class="hora">${hora(l.t)}</span>`
+                + `<span class="txt"></span>`;
+  div.querySelector('.txt').textContent = seta + ' ' + l.txt;
+  log.insertBefore(div, log.firstChild);
+
+  while (log.children.length > 500) log.removeChild(log.lastChild);  // poda as antigas, no fim
+  if (colado) log.scrollTop = 0;
+}
+
+function pintaLed(v) {
+  ledEstado = v;
+  const b = $('#btnLed');
+  b.disabled = (v === null);
+  b.classList.toggle('ligado', v === true);
+  $('#txtLed').textContent = v === null ? 'sem conexão' : (v ? 'LIGADO' : 'DESLIGADO');
+}
+
+async function enviar(cmd) {
+  await fetch('/api/enviar', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ cmd })
+  });
+}
+
+async function poll() {
+  let d;
+  try {
+    d = await (await fetch('/api/log?desde=' + seq)).json();
+  } catch { return; }
+
+  d.linhas.forEach(l => { if (l.seq > seq) seq = l.seq; addLinha(l); });
+
+  $('#bolinha').classList.toggle('on', d.conectado);
+  $('#txtEstado').textContent = d.conectado ? d.porta + ' · 115200' : 'desconectado';
+  if (d.led !== ledEstado) pintaLed(d.conectado ? d.led : null);
+
+  const av = $('#aviso');
+  av.classList.toggle('mostrar', !!d.erro);
+  if (d.erro) av.textContent = 'serial: ' + d.erro;
+
+  // espelho: a placa e a camera sao a fonte da verdade, nao o navegador
+  if (d.servos)      espelhaServos(d.servos);
+  // controles vem por refresh proprio: o /api/log nao sabe qual camera esta selecionada
+}
+
+/* ---- espelho de estado -------------------------------------------------
+   Comando dado pelo terminal, por um script ou por outra aba precisa
+   aparecer aqui. Mas atualizar um controle que a pessoa esta arrastando
+   faria o slider pular debaixo do dedo, entao qualquer controle sob o dedo
+   fica congelado ate um tempo depois de soltar - o suficiente para o
+   comando que acabou de sair ir e voltar. */
+const mexendo = new Set();
+
+document.addEventListener('pointerdown', e => {
+  const el = e.target;
+  if (el.type === 'range' || el.type === 'checkbox') {
+    const k = el.dataset.junta || el.dataset.nome;
+    if (k) mexendo.add(k);
+  }
+});
+document.addEventListener('pointerup', () => setTimeout(() => mexendo.clear(), 1200));
+
+function espelhaServos(servos) {
+  document.querySelectorAll('#servos input[type=range]').forEach(sl => {
+    const nome = sl.dataset.junta;
+    if (mexendo.has(nome)) return;
+    const canal = mapaCanais[nome];
+    const us = servos[canal];
+    if (us === undefined) return;              // canal solto: nao mexe
+    if (+sl.value === us) return;
+    sl.value = us;
+    const lbl = $('#v-' + nome);
+    if (lbl) lbl.textContent = us + 'µs';
+  });
+}
+
+function espelhaCamera(controles) {
+  controles.forEach(c => {
+    if (mexendo.has(c.nome) || c.valor === null) return;
+    const el = document.querySelector(`#ctrlCam [data-nome="${c.nome}"]`);
+    if (!el) return;
+    if (el.type === 'checkbox') {
+      const on = +el.dataset.on, off = +el.dataset.off;
+      const marcado = Math.abs(c.valor - on) < Math.abs(c.valor - off);
+      if (el.checked !== marcado) el.checked = marcado;
+    } else {
+      const v = Math.round(c.valor);
+      if (+el.value === v) return;
+      el.value = v;
+      const lbl = $('#cv-' + c.nome);
+      if (lbl) lbl.textContent = v;
+    }
+  });
+}
+
+/* As duas cameras ficam abertas ao mesmo tempo. A de cima mede posicao no
+   plano da mesa, a lateral mede altura - juntas resolvem a profundidade que
+   uma vista so nao da. Alternar entre elas custava caro: cada reabertura
+   devolve foco e exposicao ao padrao do driver. */
+let camSelecionada = null;
+
+async function carregarCameras() {
+  let d;
+  try { d = await (await fetch('/api/cameras')).json(); } catch { return; }
+  const ativas = d.ativas || (d.ativa != null ? [d.ativa] : []);
+  const nomes = {};
+  (d.cameras || []).forEach(c => { nomes[c.indice] = c.nome; });
+
+  const box = $('#videos');
+  const jaTem = [...box.querySelectorAll('.cam')].map(e => +e.dataset.cam);
+  if (jaTem.join() !== ativas.join()) {
+    box.innerHTML = '';
+    ativas.forEach(i => {
+      const div = document.createElement('div');
+      div.className = 'cam';
+      div.dataset.cam = i;
+      div.innerHTML = `<img src="/video/${i}" alt="câmera ${i}">
+                       <span class="tag">[${i}] ${nomes[i] || 'câmera'}</span>`;
+      div.querySelector('img').onerror = () => recarregarVideo(i);
+      box.appendChild(div);
+    });
+    box.classList.toggle('duas', ativas.length > 1);
+  }
+
+  const sel = $('#selCam');
+  const antes = sel.value;
+  sel.innerHTML = '';
+  (d.cameras || []).forEach(c => {
+    const o = document.createElement('option');
+    o.value = c.indice;
+    const on = ativas.includes(c.indice);
+    o.textContent = `[${c.indice}] ${c.nome}${on ? '' : '  (desligada)'}`;
+    sel.appendChild(o);
+  });
+  if (camSelecionada === null) camSelecionada = ativas[0] ?? null;
+  sel.value = antes || camSelecionada;
+  marcaSelecionada();
+}
+
+function marcaSelecionada() {
+  document.querySelectorAll('#videos .cam').forEach(e => {
+    e.classList.toggle('sel', +e.dataset.cam === +camSelecionada);
+  });
+}
+
+function recarregarVideo(idx) {
+  const alvos = idx === undefined
+    ? [...document.querySelectorAll('#videos img')]
+    : [document.querySelector(`.cam[data-cam="${idx}"] img`)].filter(Boolean);
+  alvos.forEach(img => {
+    const base = img.src.split('?')[0];
+    img.src = base + '?t=' + Date.now();
+  });
+}
+
+$('#btnLed').onclick = () => enviar(ledEstado ? 'led off' : 'led on');
+
+document.querySelectorAll('.atalhos button').forEach(b => {
+  b.onclick = () => enviar(b.dataset.cmd);
+});
+
+$('#formChat').onsubmit = e => {
+  e.preventDefault();
+  const txt = $('#entrada').value.trim();
+  if (!txt) return;
+  enviar(txt);
+  $('#entrada').value = '';
+};
+
+// o seletor agora escolhe QUAL camera os controles ajustam; ligar/desligar
+// e feito pelo botao ao lado, porque as duas podem ficar ativas juntas
+$('#selCam').onchange = async e => {
+  camSelecionada = +e.target.value;
+  marcaSelecionada();
+  await carregarControlesCam();
+};
+
+$('#btnRecarregar').onclick = async () => {
+  // liga a camera selecionada se estiver desligada, e religa os streams
+  await fetch('/api/camera', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ indice: +camSelecionada, ativa: true })
+  }).catch(() => {});
+  await carregarCameras();
+  recarregarVideo();
+};
+
+/* ---- sliders de junta ----------------------------------------------------
+   Arrastar um slider dispara dezenas de eventos por segundo. Mandar todos
+   entupiria a serial de 115200 e a placa ficaria respondendo comando velho.
+   Entao acumulamos e enviamos no maximo um por junta a cada 60ms - sempre
+   o valor MAIS RECENTE, que e o unico que interessa. */
+const pendente = {};
+let timerServo = null;
+
+function agendaServo(junta, alvo) {
+  pendente[junta] = alvo;
+  if (timerServo) return;
+  timerServo = setTimeout(async () => {
+    timerServo = null;
+    const lote = Object.entries(pendente);
+    Object.keys(pendente).forEach(k => delete pendente[k]);
+    for (const [j, alvo] of lote) {
+      await fetch('/api/servo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ junta: j, ...alvo })
+      }).catch(() => {});
+    }
+  }, 60);
+}
+
+async function carregarJuntas() {
+  let d;
+  try { d = await (await fetch('/api/juntas')).json(); } catch { return; }
+  const [lo, hi] = d._limite_eletrico || [500, 2500];   // teto do firmware
+  const fi       = d._faixa_inicial   || [1350, 1650];  // faixa de junta virgem
+  const box = $('#servos');
+  box.innerHTML = '';
+
+  // nome -> canal, para o espelho traduzir o que a placa reporta por canal
+  Object.keys(mapaCanais).forEach(k => delete mapaCanais[k]);
+  Object.entries(d.juntas || {}).forEach(([nome, j]) => { mapaCanais[nome] = j.canal; });
+
+  Object.entries(d.juntas || {}).forEach(([nome, j]) => {
+    const div = document.createElement('div');
+    div.className = 'junta' + (j.calibrado ? '' : ' naocal');
+
+    if (j.calibrado) {
+      const ehGarra = nome === 'garra'
+        && Number.isFinite(+j.fechado_deg) && Number.isFinite(+j.aberto_deg)
+        && Number.isFinite(+j.fechado_us) && Number.isFinite(+j.aberto_us);
+      const pulsoParaAngulo = us => +j.fechado_deg
+        + (us - +j.fechado_us) / (+j.aberto_us - +j.fechado_us)
+        * (+j.aberto_deg - +j.fechado_deg);
+      const limiteFechado = ehGarra
+        ? +(j.limite_fechado_deg ?? pulsoParaAngulo(+j.max_us)) : null;
+      const limiteAberto = ehGarra
+        ? +(j.limite_aberto_deg ?? pulsoParaAngulo(+j.min_us)) : null;
+      const pulsoCentroGarra = ehGarra ? +j.centro_us : null;
+      const aberturaCentro = ehGarra
+        ? Math.round(Math.max(limiteFechado,
+            Math.min(limiteAberto, pulsoParaAngulo(pulsoCentroGarra))))
+        : null;
+      const fmtAngulo = valor => Number.isInteger(+valor)
+        ? `${+valor}` : (+valor).toFixed(1);
+
+      div.innerHTML = ehGarra ? `
+        <div class="jcab">
+          <span class="jnome">${nome}</span>
+          <span class="jval" id="v-${nome}">${aberturaCentro}° abertura · ${pulsoCentroGarra}µs</span>
+          <button class="joff" data-canal="${j.canal}">soltar</button>
+        </div>
+        <input type="range" min="${limiteFechado}" max="${limiteAberto}"
+               value="${aberturaCentro}" step="0.1" data-junta="${nome}"
+               dir="rtl"
+               data-controle="abertura" data-aberto-us="${j.aberto_us}"
+               data-fechado-us="${j.fechado_us}"
+               data-aberto-deg="${j.aberto_deg}"
+               data-fechado-deg="${j.fechado_deg}">
+        <div class="jlim"><span>aberta ${fmtAngulo(limiteAberto)}°</span><span>aberto ← slider → fechado</span><span>fechada ${fmtAngulo(limiteFechado)}°</span></div>
+        <div class="garra-acoes">
+          <button class="teste" data-angulo="${limiteAberto}">abrir · ${fmtAngulo(limiteAberto)}°</button>
+          <button data-angulo="${aberturaCentro}">centro · ${aberturaCentro}°</button>
+          <button data-angulo="${limiteFechado}">fechar · ${fmtAngulo(limiteFechado)}°</button>
+        </div>
+        <div class="jref">régua medida: ${j.fechado_deg}°=${j.fechado_us}µs e ${j.aberto_deg}°=${j.aberto_us}µs; os extremos salvos são calculados por essa reta</div>
+        <details class="jteste">
+          <summary>teste bruto em µs (envelope ${j.min_us}–${j.max_us})</summary>
+          <input type="range" min="${j.min_us}" max="${j.max_us}"
+                 value="${j.centro_us}" step="5" data-junta="${nome}"
+                 data-controle="pulso">
+          <div class="jlim"><span>${j.min_us}µs</span><span>PCA9685</span><span>${j.max_us}µs</span></div>
+        </details>
+        <div class="jcal" data-garra="true" data-aberto-us="${j.aberto_us}"
+             data-fechado-us="${j.fechado_us}" data-aberto-deg="${j.aberto_deg}"
+             data-fechado-deg="${j.fechado_deg}">
+          <label>mín µs · abre <input type="number" class="jmin" value="${j.min_us}"
+                 step="10" min="${lo}" max="${hi}"></label>
+          <label>máx µs · fecha <input type="number" class="jmax" value="${j.max_us}"
+                 step="10" min="${lo}" max="${hi}"></label>
+          <button class="jsalvar" data-junta="${nome}">salvar limites</button>
+          <span class="jmsg"></span>
+          <span class="jprevia"></span>
+        </div>` : `
+        <div class="jcab">
+          <span class="jnome">${nome}</span>
+          <span class="jval" id="v-${nome}">${j.centro_us}µs</span>
+          <button class="joff" data-canal="${j.canal}">soltar</button>
+        </div>
+        <input type="range" min="${j.min_us}" max="${j.max_us}"
+               value="${j.centro_us}" step="5" data-junta="${nome}">
+        <div class="jlim"><span>${j.min_us}</span><span>ch ${j.canal}</span><span>${j.max_us}</span></div>
+        <div class="jcal">
+          <label>min <input type="number" class="jmin" value="${j.min_us}"
+                 step="10" min="${lo}" max="${hi}"></label>
+          <label>max <input type="number" class="jmax" value="${j.max_us}"
+                 step="10" min="${lo}" max="${hi}"></label>
+          <button class="jsalvar" data-junta="${nome}">salvar limites</button>
+          <span class="jmsg"></span>
+        </div>`;
+    } else {
+      div.innerHTML = `
+        <div class="jcab">
+          <span class="jnome">${nome}</span>
+          <span class="jval">canal ${j.canal} · não calibrado</span>
+        </div>
+        <div class="jcal">
+          <button class="jcalibrar" data-junta="${nome}">
+            começar em ${fi[0]}–${fi[1]}µs
+          </button>
+          <span class="jmsg">faixa estreita; alargue depois de ver os batentes</span>
+        </div>`;
+    }
+    box.appendChild(div);
+  });
+
+  box.querySelectorAll('input[type=range]').forEach(sl => {
+    sl.oninput = () => {
+      const porAbertura = sl.dataset.controle === 'abertura';
+      if (porAbertura) {
+        // A reta continua ancorada nos pontos medidos (fechado/aberto).
+        const fracao = (+sl.value - +sl.dataset.fechadoDeg)
+          / (+sl.dataset.abertoDeg - +sl.dataset.fechadoDeg);
+        const us = Math.round(+sl.dataset.fechadoUs
+          + fracao * (+sl.dataset.abertoUs - +sl.dataset.fechadoUs));
+        const emTeste = +sl.value > +sl.dataset.abertoDeg
+          || +sl.value < +sl.dataset.fechadoDeg;
+        $('#v-' + sl.dataset.junta).textContent =
+          `${sl.value}° abertura · ${us}µs${emTeste ? ' · EXTRAPOLADO' : ''}`;
+        // Envia os dois formatos: o servidor novo usa abertura_deg; uma
+        // bancada que ainda nao reiniciou continua funcionando pelo campo us.
+        agendaServo(sl.dataset.junta, {
+          abertura_deg: +sl.value, us, modo_teste: emTeste
+        });
+      } else {
+        $('#v-' + sl.dataset.junta).textContent = sl.value + 'µs';
+        agendaServo(sl.dataset.junta, { us: +sl.value });
+      }
+    };
+  });
+  box.querySelectorAll('.garra-acoes button').forEach(b => {
+    b.onclick = () => {
+      const sl = b.closest('.junta').querySelector('input[data-controle=abertura]');
+      sl.value = b.dataset.angulo;
+      sl.oninput();
+    };
+  });
+  box.querySelectorAll('.joff').forEach(b => {
+    b.onclick = () => enviar('off ' + b.dataset.canal);
+  });
+  box.querySelectorAll('.jcal[data-garra=true]').forEach(cal => {
+    const atualizarPrevia = () => {
+      const converter = us => +cal.dataset.fechadoDeg
+        + (us - +cal.dataset.fechadoUs)
+        / (+cal.dataset.abertoUs - +cal.dataset.fechadoUs)
+        * (+cal.dataset.abertoDeg - +cal.dataset.fechadoDeg);
+      const abre = converter(+cal.querySelector('.jmin').value);
+      const fecha = converter(+cal.querySelector('.jmax').value);
+      cal.querySelector('.jprevia').textContent =
+        `previsão: abre ${abre.toFixed(1)}° · fecha ${fecha.toFixed(1)}°`;
+    };
+    cal.querySelector('.jmin').oninput = atualizarPrevia;
+    cal.querySelector('.jmax').oninput = atualizarPrevia;
+    atualizarPrevia();
+  });
+  box.querySelectorAll('.jsalvar').forEach(b => {
+    b.onclick = () => {
+      const cal = b.closest('.jcal');
+      salvarJunta(b.dataset.junta, {
+        min_us: +cal.querySelector('.jmin').value,
+        max_us: +cal.querySelector('.jmax').value
+      }, cal.querySelector('.jmsg'));
+    };
+  });
+  box.querySelectorAll('.jcalibrar').forEach(b => {
+    b.onclick = () => salvarJunta(b.dataset.junta,
+      { min_us: fi[0], max_us: fi[1] }, b.parentNode.querySelector('.jmsg'));
+  });
+}
+
+async function salvarJunta(nome, corpo, msg) {
+  let r;
+  try {
+    r = await (await fetch('/api/juntas/' + nome, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(corpo)
+    })).json();
+  } catch { r = { ok: false, erro: 'sem resposta do servidor' }; }
+
+  if (msg) {
+    const temAngulos = r.ok && Number.isFinite(+r.limite_fechado_deg)
+      && Number.isFinite(+r.limite_aberto_deg);
+    msg.textContent = temAngulos
+      ? `salvo · ${r.limite_fechado_deg}°–${r.limite_aberto_deg}°`
+      : (r.ok ? 'salvo' : (r.erro || 'falhou'));
+    msg.className = 'jmsg' + (r.ok ? ' salvo' : '');
+  }
+  // recarrega pra o slider assumir a faixa nova
+  if (r.ok) setTimeout(carregarJuntas, 400);
+}
+
+/* ---- controles da camera ------------------------------------------------
+   Travar autofoco e exposicao e o que torna medicao por visao repetivel:
+   com os automaticos ligados a camera muda brilho e foco entre frames, e
+   qualquer limiar ou area de contorno passa a variar sozinho. */
+const ctrlPend = {};
+let ctrlTimer = null;
+
+function setCtrl(nome, valor) {
+  ctrlPend[nome] = valor;
+  if (ctrlTimer) return;
+  ctrlTimer = setTimeout(async () => {
+    ctrlTimer = null;
+    const lote = Object.entries(ctrlPend);
+    Object.keys(ctrlPend).forEach(k => delete ctrlPend[k]);
+    for (const [n, v] of lote) {
+      await fetch('/api/camera/' + camSelecionada + '/controles', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nome: n, valor: v })
+      }).catch(() => {});
+    }
+  }, 80);
+}
+
+async function carregarControlesCam() {
+  let d;
+  if (camSelecionada === null) return;
+  try { d = await (await fetch('/api/camera/' + camSelecionada + '/controles')).json(); } catch { return; }
+  const box = $('#ctrlCam');
+  box.innerHTML = '';
+
+  d.controles.forEach(c => {
+    const v = c.valor;
+    const div = document.createElement('div');
+    div.className = 'cc';
+
+    if (c.tipo === 'bool') {
+      const on  = c.ligado    !== undefined ? c.ligado    : 1;
+      const off = c.desligado !== undefined ? c.desligado : 0;
+      // alguns drivers usam 0.25/0.75 em vez de 0/1: escolhe o mais proximo
+      const marcado = v === null ? false : Math.abs(v - on) < Math.abs(v - off);
+      div.innerHTML =
+        `<label><input type="checkbox" data-nome="${c.nome}" data-on="${on}"
+          data-off="${off}" ${marcado ? 'checked' : ''}>${c.rotulo}</label>`;
+    } else {
+      const val = v === null ? c.min : Math.round(v);
+      div.innerHTML =
+        `<div class="cclab"><span>${c.rotulo}</span>
+           <span class="ccv" id="cv-${c.nome}">${val}</span></div>
+         <input type="range" data-nome="${c.nome}" min="${c.min}" max="${c.max}"
+                step="${c.passo}" value="${val}">`;
+    }
+    if (c.dica) div.insertAdjacentHTML('beforeend', `<div class="ccdica">${c.dica}</div>`);
+    box.appendChild(div);
+  });
+
+  box.querySelectorAll('input[type=checkbox]').forEach(cb => {
+    cb.onchange = () => {
+      setCtrl(cb.dataset.nome, cb.checked ? +cb.dataset.on : +cb.dataset.off);
+      setTimeout(carregarControlesCam, 600);   // relê o que o driver aceitou
+    };
+  });
+  box.querySelectorAll('input[type=range]').forEach(sl => {
+    sl.oninput = () => {
+      $('#cv-' + sl.dataset.nome).textContent = sl.value;
+      setCtrl(sl.dataset.nome, +sl.value);
+    };
+  });
+}
+
+$('#btnConfigNativa').onclick = async () => {
+  const b = $('#btnConfigNativa');
+  const antes = b.textContent;
+  b.textContent = 'abrindo… (a janela aparece na máquina do servidor)';
+  await fetch('/api/camera/' + camSelecionada + '/config_nativa', { method: 'POST' }).catch(() => {});
+  setTimeout(() => { b.textContent = antes; carregarControlesCam(); }, 2500);
+};
+
+carregarJuntas();
+carregarCameras();
+carregarControlesCam();
+poll();
+setInterval(poll, 400);
+// releitura periodica: pega ajuste feito pelo terminal ou pelo driver
+setInterval(carregarControlesCam, 2500);
+setInterval(carregarCameras, 5000);
+</script>
+</body>
+</html>

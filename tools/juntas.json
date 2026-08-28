@@ -1,0 +1,208 @@
+{
+  "_sobre": [
+    "Calibracao mecanica das juntas do braco. Medida no ferro, nao chutada.",
+    "O firmware so conhece o limite ELETRICO (500-2500us). Estes aqui sao os",
+    "limites MECANICOS: o que a madeira e as engrenagens aguentam. Na garra,",
+    "min/max controla diretamente os extremos do slider; os angulos previstos",
+    "sao recalculados pela reta dos pontos medidos. Quem",
+    "respeita estes valores e o codigo do PC, antes de mandar 's <canal> <us>'.",
+    "",
+    "Metodo usado na garra: passos de 100us medindo o deslocamento real entre",
+    "duas fotos (tools/diff_foto.py). Quando o movimento por passo cai pela",
+    "metade, e sinal de que chegou no batente - ai recua e nao insiste, senao",
+    "o servo fica travando contra a madeira e esquenta.",
+    "",
+    "MG90S tem engrenagem de METAL. Num SG90 de plastico a engrenagem espana e vira fusivel mecanico barato; no MG90S ela aguenta e quem cede e a madeira ou o parafuso do horn. Logo, no ombro e no cotovelo o limite de software E a unica protecao.",
+    "",
+    "Referencia de curso: github.com/yorkhackspace/meArm (meArm.h). Os valores de la sao a LARGURA do curso de cada junta; a posicao absoluta muda conforme o dente do estriado em que o horn foi montado.",
+    "",
+    "CINEMATICA: o paralelogramo do MeArm mantem a garra na horizontal em qualquer altura. Isso significa que mexer so no ombro move a garra numa diagonal (medido: 12 graus fora da vertical), nunca reto para cima. Trajetoria retilinea exige coordenar as juntas - cinematica inversa, ainda nao implementada."
+  ],
+  "porta": "COM7",
+  "baud": 115200,
+  "juntas": {
+    "base": {
+      "canal": 15,
+      "calibrado": true,
+      "min_us": 1500,
+      "max_us": 2100,
+      "centro_us": 1850,
+      "servo": "SG90",
+      "curso_esperado_us": 989,
+      "nota": "IMPORTANTE: 1500-2100 NAO sao os batentes mecanicos - sao limites de OBSTACULO. De 1500 a 2350 o servo girou 850us continuos sem encontrar nenhum batente; parei em 2350 porque a garra passou por cima do PCA9685 e do chicote de fios. Acima de 2100 (garra em x~850 no quadro) a aproximacao da eletronica comeca. Abaixo de 1500 nao foi explorado: aquele lado aponta para o rolo de barbante e as caixas. A base tem GANHO ALTO: 50us movem ~30px no quadro, porque o braco e longo e amplifica o angulo. Use passos pequenos. MEIO GEOMETRICO: ~1958us poe o braco apontando reto para frente (direto abaixo do eixo de rotacao no quadro). Vale enquanto a camera estiver alinhada com o eixo frontal do robo - se ela girar, remedir. Curso de 1500 a 2100us = 56.3 graus reais.",
+      "sentido": "mais us = gira para a DIREITA DO QUADRO da camera (nao do robo)",
+      "ganho_px_por_50us": 30,
+      "limite_por": "obstaculo, nao batente",
+      "centro_geometrico_us": 1958,
+      "curso_medido_graus": 56.3,
+      "eixo_no_quadro": {
+        "x": 746.5,
+        "y": -177.2,
+        "raio_px": 583.1,
+        "camera": "de frente, foco 0, exposicao -5"
+      },
+      "us_por_grau": 10.65
+    },
+    "ombro": {
+      "canal": 14,
+      "calibrado": true,
+      "min_us": 1500,
+      "max_us": 1900,
+      "centro_us": 1700,
+      "servo": "MG90S",
+      "curso_esperado_us": 989,
+      "nota": "MEDIDO: de 1500 a 1900us a garra percorre uma DIAGONAL RETA - sobe 150.5px e recua 32.6px, ou seja 12.8 graus fora da vertical. Nao sobe reto.\nPOR QUE: o paralelogramo do MeArm mantem a garra sempre na horizontal. Essa compensacao e o que faz o conjunto se deslocar na diagonal - e tambem o que impede a garra de descrever arco em torno do eixo do ombro. Por isso o metodo de circulo que funcionou na base falha aqui (instabilidade do centro 95.3% do raio, contra 10.8% na base).\nCONSEQUENCIA: comandando servo a servo NAO da para subir reto. Isso exige coordenar ombro e cotovelo juntos, ou seja, cinematica inversa - que e passo posterior.\nPARA MEDIR O ANGULO da junta: rastrear a BARRA do ombro, que gira de verdade em torno do eixo, e nao a posicao da garra.\nA faixa 1500-1900 foi varrida sem encontrar batente: e limite de cautela, nao mecanico.",
+      "sentido": "mais us = LEVANTA o braco",
+      "limite_por": "faixa varrida em seguranca, nao batente",
+      "px_por_us_vertical": -0.3847,
+      "curso_vertical_px": 150.5,
+      "residuo_px": 3.33,
+      "medido_por": "camera lateral (foco 15, exposicao -4), rastreio do servo azul da garra",
+      "angulo_nao_medido": true,
+      "px_por_us_horizontal": -0.0874,
+      "curso_horizontal_px": 32.6,
+      "desvio_da_vertical_graus": 12.8
+    },
+    "cotovelo": {
+      "canal": 13,
+      "calibrado": true,
+      "min_us": 1500,
+      "max_us": 1900,
+      "centro_us": 1700,
+      "servo": "MG90S",
+      "curso_esperado_us": 1112,
+      "nota": "Diferente do ombro, o cotovelo produz arco BEM CONDICIONADO: instabilidade do centro 6.3% do raio (o ombro deu 95.3%), residuo 0.47 grau. O paralelogramo TRANSLADA a garra quando o ombro move, mas a CARREGA em volta quando o cotovelo gira - por isso o metodo funciona aqui e falha la.\nRESSALVA: o centro do arco caiu em (419, 469), sobre a mesa - nao e uma articulacao fisica, e o centro efetivo do caminho produzido pela ligacao. Equiparar essa taxa angular ao eixo do servo assume relacao proxima de 1:1, o que a concordancia com a base apoia mas nao prova.\nFOLGA observada: reverter o sentido come cerca de 50us antes de a garra responder. Aproxime sempre pelo mesmo lado.",
+      "sentido": "mais us = ESTENDE o braco para fora (garra afasta da base)",
+      "limite_por": "faixa varrida em seguranca, nao batente",
+      "us_por_grau": 11.16,
+      "curso_medido_graus": 35.8,
+      "residuo_graus": 0.47,
+      "instabilidade_centro_pct": 6.3,
+      "centro_arco_no_quadro": {
+        "x": 418.9,
+        "y": 469.2,
+        "raio_px": 275.9
+      },
+      "medido_por": "camera lateral (foco 15, exposicao -4), arco do servo azul da garra"
+    },
+    "garra": {
+      "canal": 12,
+      "calibrado": true,
+      "min_us": 1500,
+      "max_us": 2500,
+      "centro_us": 2000,
+      "aberto_us": 2100,
+      "fechado_us": 2400,
+      "aberto_deg": 28,
+      "fechado_deg": 8,
+      "limite_fechado_deg": 1.3,
+      "limite_aberto_deg": 68.0,
+      "sentido": "mais us = fecha (SO no ramo 2100-2400)",
+      "nota": "Curva medida por visao: 2100=28.2, 2200=20.9, 2300=12.5, 2400=8.0 graus. ATENCAO: a garra e uma manivela e passa por PONTO MORTO perto de 2430us - acima disso ela REABRE (2500 mede ~27 graus). Por isso a faixa util foi limitada a 2100-2400, o unico trecho monotonico. HISTERESE: chegando em 2400 vindo de baixo mede 8-13 graus; vindo de cima mede 22.3 graus (repetivel). Para posicionar com precisao, aproxime SEMPRE na mesma direcao. O minimo de ~8 graus e INTENCIONAL, decisao de projeto do autor: estes servos nao tem sensor de forca nem de tato, entao nao percebem que encontraram resistencia e continuam empurrando ate travar. Uma garra que fecha por completo esmaga o objeto. O batente parcial e a unica protecao possivel sem realimentacao.",
+      "servo": "SG90",
+      "curso_esperado_us": 410,
+      "referencia": {
+        "nome": "meArm_Adafruit para PCA9685",
+        "url": "https://github.com/RorschachUK/meArm_Adafruit",
+        "frequencia_hz": 60,
+        "aberto_conta": 388,
+        "fechado_conta": 488,
+        "aberto_us_aprox": 1583,
+        "fechado_us_aprox": 1991,
+        "adafruit_exemplo_min_us": 600,
+        "adafruit_exemplo_max_us": 2400,
+        "aviso": "600-2400us e apenas o exemplo generico da Adafruit; nao e garantia de limite mecanico seguro para esta garra."
+      },
+      "medido_por": "visao: tools/medir_angulo.py, camera travada (foco 30, exposicao -5)",
+      "ponto_morto_us": 2430,
+      "histerese_deg": 14,
+      "fechamento_parcial": "intencional"
+    }
+  },
+  "escala_servo": {
+    "us_por_grau": 10.65,
+    "graus_por_us": -0.0939,
+    "medido_em": "base (canal 15), por rastreio de arco na camera - tools/calibrar_base.py",
+    "residuo_graus": 0.54,
+    "nominal_sg90_us_por_grau": 10.3,
+    "desvio_percentual": 3.4,
+    "conclusao": "A temporizacao do PCA9685 esta CORRETA (osc 25MHz, prescale 121, 50Hz). Um erro de oscilador apareceria aqui como erro de escala: 27MHz no lugar de 25 daria ~8% na direcao oposta. Um ajuste com residuo de 0.54 grau em 10 pontos nao esconde isso. Verificado sem jumper, usando o proprio robo como instrumento.",
+    "vale_para": "Mesmo PCA9685, mesmo prescale e mesma familia de servo: use 10.65 us/grau como ponto de partida tambem para ombro e cotovelo (MG90S)."
+  },
+  "alvo_verde": {
+    "descricao": "peca verde cilindrica em pe na mesa, alvo para o teste de pegar",
+    "posicao_no_quadro": {
+      "x": 375,
+      "y": 420
+    },
+    "camera": "lateral, foco 15, exposicao -4",
+    "nota": "Verde saturado e isolado na cena - da para segmentar por matiz sem ambiguidade.",
+    "altura_mm": 35,
+    "topo_arredondado_mm": 14,
+    "caixa_no_quadro": {
+      "x": 382,
+      "y": 406,
+      "largura_px": 39,
+      "altura_px": 92
+    },
+    "base_toca_mesa_y": 498,
+    "topo_y": 406,
+    "escala_mm_por_px": 0.37,
+    "validacao_da_escala": "Dois caminhos independentes: altura 92px/35mm = 0.380 e largura 39px/14mm = 0.359 mm/px. Concordam em 6%, o que confirma que a segmentacao pegou a peca certa."
+  },
+  "regiao_de_confianca": {
+    "principio": "O torque no ombro e peso x DISTANCIA HORIZONTAL do eixo ate o centro de massa - nao a distancia total. Logo: braco esticado na horizontal e o pior caso; recolhido ou levantado encurtam a projecao horizontal e aliviam o motor.",
+    "porque_importa": "Menos torque = menos flexao da madeira, menos folga sob carga e menos afundamento do servo. Em malha ABERTA, sem realimentacao, so nessa regiao o pulso comandado corresponde de fato a posicao atingida. Fora dela o servo erra e nao ha como perceber.",
+    "medido_nesta_bancada": {
+      "eixo_ombro_x_no_quadro": 760,
+      "cotovelo_1500_alavanca_px": 370,
+      "cotovelo_1900_alavanca_px": 523,
+      "aumento_percentual": 41,
+      "observacao": "Estender o cotovelo de 1500 para 1900us aumenta a alavanca em 41% sem mover o ombro. A folga de ~50us medida na reversao do ombro tende a piorar sob essa carga."
+    },
+    "regra_pratica": "Planejar trajetorias na regiao PROXIMA da base. Se precisar alcancar longe, faca o movimento com o braco o mais recolhido possivel e estenda so no fim, ja perto do alvo."
+  },
+  "dimensoes_reais": {
+    "peca_verde_altura_mm": 35,
+    "peca_verde_topo_mm": 14,
+    "base_robo_mm": [
+      92,
+      142
+    ],
+    "para_que_servem": "Objeto de tamanho conhecido da ESCALA (mm por pixel) na profundidade dele. E a base do robo, sendo um RETANGULO de dimensoes conhecidas apoiado na mesa, permite calcular a homografia do plano da mesa - o mapeamento pixel->mm para qualquer ponto apoiado nela. E assim que a profundidade deixa de ser adivinhacao com uma camera so.",
+    "o_que_falta": "A vista LATERAL atual ve a mesa quase de perfil, o que torna a homografia mal condicionada - os 4 cantos da base ficam quase colineares. Para a homografia, a camera precisa ver o plano da mesa aberto: vista obliqua de cima, com os quatro cantos da base visiveis e bem separados."
+  },
+  "pega": {
+    "_sobre": "PEGAR E COLOCAR NO POTE: concluido. O braco pegou a peca da mesa, levantou 141px acima do tampo, transportou ate o pote e soltou dentro.",
+    "pose_final_ao_levantar": {
+      "12": 2500,
+      "13": 1829,
+      "14": 1330,
+      "15": 1555
+    },
+    "sequencia_que_funcionou": [
+      "1. pose de aproximacao alta, garra aberta em 2050",
+      "2. alinhar pelo TCP com o laco de minimizacao (chegou a 4mm)",
+      "3. descer em passos de 40-50us REALINHANDO entre cada um - o paralelogramo desloca a garra na diagonal, entao cada passo vertical introduz erro horizontal",
+      "4. RECOLHER o cotovelo ~90us antes de fechar: assenta a peca no fundo do vao em vez da ponta dos dedos",
+      "5. fechar ate 2500 em passos de 100us",
+      "6. subir em 7 passos de 20-40us, bem devagar"
+    ],
+    "o_que_mudou_da_tentativa_anterior": [
+      "Recolher o cotovelo antes de fechar. Na tentativa 1 a peca ficava presa perto da PONTA dos dedos, onde o aperto e fraco, e escapava na subida.",
+      "Fechar ate o maximo em vez de parar em 2480.",
+      "Subir em 7 passos em vez de 5, com duracao maior por passo."
+    ],
+    "medida_da_prova": "base da peca na camera lateral: y=501 antes, y=476 depois de levantar",
+    "transporte_e_entrega": {
+      "subir_alto_antes_de_transportar": "ombro ate 1750; a peca ficou 141px acima da mesa",
+      "pose_sobre_o_pote": {
+        "base": 1960,
+        "ombro": 1900,
+        "cotovelo": 1845
+      },
+      "licao": "Na primeira entrega soltei sobre a BORDA do pote e a peca caiu fora. Foi preciso avancar bem mais - base de 1915 para 1960 e ombro de 1830 para 1900 - ate a garra ficar sobre a BOCA, nao sobre a beirada.",
+      "transporte_sem_visao": "O pote e escuro e atrapalha a deteccao. Durante o transporte o movimento foi por POSE, sem realimentacao visual; a visao so voltou a ser usada para conferir o resultado."
+    }
+  }
+}
