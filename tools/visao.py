@@ -35,7 +35,12 @@ PECA_AREA = (150, 9000)   # teto subido: a peca nova da 5361 (a antiga dava ~100
 # Recorte da area util. Sem ele o filtro de verde pega o sapo de pelucia, o
 # cobertor e a tralha da bancada - ja aconteceu, e a sobreposicao mostrou o
 # erro na hora, marcando "peca" em cima do cobertor.
-PECA_ROI = (500, 140, 1050, 560)   # revisto depois que a camera mudou de posicao
+PECA_ROI = (450, 55, 900, 580)   # teto subido de y=140 para y=55: na altura de
+# transporte a peca subia acima da janela e sumia justo quando eu precisava medir
+# o desvio TCP-peca para acertar o pote. Sem esse numero a entrega vira chute.
+# x1 apertado para 900: com 1080 entravam os verdes do canto superior direito
+# (em x 930..975) e um deles passava nos filtros, roubando a trava. O pote fica
+# em x~484 e a peca sempre abaixo de x~700, entao 900 sobra.
 # quadros sem confirmacao apos os quais peca_px deixa de ser publicada
 VALIDADE_PECA_QUADROS = 3
 # topo da peca: 14mm reais, ~40px de caixa nesta vista
@@ -345,6 +350,14 @@ class Visao:
         # do minimo, e o _acha_dupla devolvia None - o TCP caia no polar em
         # silencio. Eu medi o ruido nesse estado e comemorei 0.12px que eram do
         # polar, nao dos dois pontos. Conferir tcp_origem faz parte da medida.
+        # COSTURA antes de erodir. Em pose baixa e esticada o marcador de tras
+        # aparece de esguelha e a mascara sai picada: medido, um dos dois virou
+        # tres cacos de 68, 40 e 32px, todos abaixo do minimo de 95, e o par
+        # nunca fechava - o TCP caia no polar em 14 de 14 quadros. Fechar com
+        # 7x7 junta os cacos do MESMO marcador; os dois ficam a ~65px um do
+        # outro, longe demais para se fundirem.
+        m = cv2.morphologyEx(m, cv2.MORPH_CLOSE,
+                             cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7)))
         m = cv2.erode(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)))
         cont, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         pontos = []
