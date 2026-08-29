@@ -72,12 +72,16 @@ AZULADO_MIN = np.array([85, 60, 40])      # faixa larga: pega os dois
 AZULADO_MAX = np.array([135, 255, 255])
 ADESIVO_V_MIN = 95        # acima disso e adesivo (claro)
 SERVO_V_MAX = 94          # abaixo disso e servo (escuro)
-PONTO_AREA_MIN = 120
+PONTO_AREA_MIN = 95   # com a erosao 3x3 o adesivo fica em ~154
+# quanto de cada leitura nova entra na media; menor = mais suave, mais atraso
+ALFA_SUAVE = 0.45
 
 # TCP como combinacao dos dois pontos, em fracoes do vetor servo->adesivo.
 # Ajustavel em /api/visao como qualquer outra calibracao.
-TCP_AO_LONGO_PADRAO = 0.46      # quanto anda na direcao servo->adesivo
-TCP_PERPENDICULAR_PADRAO = -0.65  # quanto anda na perpendicular
+# Triangulo EQUILATERO: 0.5 ao longo, -sqrt(3)/2 na perpendicular. Palpite do
+# dono da bancada, confirmado - os tres lados deram 86.7px iguais.
+TCP_AO_LONGO_PADRAO = 0.5
+TCP_PERPENDICULAR_PADRAO = -0.8660254037844386
 # O topo do recorte era 250, e com o braco alto (a pose de ENTREGA sobre o
 # pote) a cabeca subia acima dele: o TCP simplesmente sumia do /api/visao.
 # Pior que sumir, ele congelava a leitura anterior para quem lia em laco -
@@ -112,6 +116,8 @@ TCP_RAIO_PADRAO = 75.0
 # o giro, so que deslocado deste offset constante.
 TCP_ANGULO_PADRAO = 30.0
 COR_TCP = (0, 165, 255)
+COR_EIXO = (200, 120, 255)   # roxo: ponto virtual, nao um objeto real
+COR_GRADE_IK = (90, 220, 255)  # amarelo-claro: o mundo que a cinematica acredita
 COR_DUPLA = (255, 200, 60)   # ciano-claro, do adesivo e da reta entre os pontos
 COR_TEXTO = (255, 255, 255)
 
@@ -216,6 +222,22 @@ class Visao:
         self.tcp_angulo = TCP_ANGULO_PADRAO
         self.tcp_ao_longo = TCP_AO_LONGO_PADRAO
         self.tcp_perp = TCP_PERPENDICULAR_PADRAO
+        self._dist_dupla = None
+        self._dupla_suspeita = 0
+        self._suave = {}          # media exponencial por ponto
+        # GRADE DA CINEMATICA, em tres parametros com sentido fisico em vez de
+        # uma matriz crua. A versao automatica derivava a matriz do eixo de
+        # arco + pose de repouso + escala do modelo, e por isso HERDAVA o erro
+        # de todos eles - a ultima da fila acumula. Ajustada a mao, ela vira
+        # uma referencia independente: o operador alinha com o que ve.
+        # Ancora no eixo da base (o ponto rosa) MAIS um deslocamento fino em
+        # pixel. Assim a grade nao vira parametro solto: ela continua presa ao
+        # eixo medido, e o offset serve para corrigir o resto no olho sem ter
+        # de refazer a varredura de arco.
+        self.grade_offset_x = 7.0     # px, a partir do eixo da base
+        self.grade_offset_y = 14.0
+        self.grade_angulo = -53.0     # direcao do +X, em graus no quadro
+        self.grade_escala = 0.48      # mm por pixel
         self.eixo_base = list(EIXO_BASE)
         self._parar = threading.Event()
 
@@ -298,6 +320,16 @@ class Visao:
         m = cv2.inRange(hsv, AZULADO_MIN, AZULADO_MAX)
         m = cv2.morphologyEx(m, cv2.MORPH_OPEN,
                              cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)))
+        # EROSAO ate o nucleo estavel. O adesivo e metalizado: a borda dele
+        # cintila conforme a luz, e cada pixel de franja que entra ou sai puxa
+        # o centroide. Medido com o braco PARADO: adesivo oscilava 1.58px de
+        # desvio (5.5px de amplitude) contra 0.17px do corpo do servo, quase
+        # dez vezes pior - e o TCP herdava isso inteiro. O miolo nao cintila.
+        # 3x3, nao 5x5: com 5x5 o adesivo caia de 283 para 31 de area, abaixo
+        # do minimo, e o _acha_dupla devolvia None - o TCP caia no polar em
+        # silencio. Eu medi o ruido nesse estado e comemorei 0.12px que eram do
+        # polar, nao dos dois pontos. Conferir tcp_origem faz parte da medida.
+        m = cv2.erode(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)))
         cont, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         servo = adesivo = None
         for k in sorted(cont, key=cv2.contourArea, reverse=True):
@@ -316,9 +348,31 @@ class Visao:
                 servo = p
             if servo and adesivo:
                 break
-        if servo and adesivo:
-            return servo, adesivo
-        return None
+        if not (servo and adesivo):
+            return None
+        # Triangulo RIGIDO: os tres pontos estao parafusados na mesma peca,
+        # entao a distancia servo<->adesivo so pode variar DEVAGAR, acompanhando
+        # a altura da garra. Salto brusco significa que a deteccao trocou de
+        # alvo - pegou outro azul da cena. Mesma continuidade temporal que
+        # salvou a deteccao da peca quando ela travou na alca verde da base.
+        d = ((adesivo[0] - servo[0]) ** 2 + (adesivo[1] - servo[1]) ** 2) ** 0.5
+        if self._dist_dupla is not None and abs(d - self._dist_dupla) > 40:
+            self._dupla_suspeita += 1
+            if self._dupla_suspeita < 3:      # exige persistencia para aceitar
+                return None
+        self._dupla_suspeita = 0
+        self._dist_dupla = d
+        # Media exponencial leve. O braco se move devagar entre analises, entao
+        # o atraso que isso introduz e pequeno perto do ruido que remove.
+        for nome, ponto in (("servo", servo), ("adesivo", adesivo)):
+            ant = self._suave.get(nome)
+            if ant is None:
+                self._suave[nome] = list(ponto)
+            else:
+                for i in (0, 1):
+                    ant[i] = ALFA_SUAVE * ponto[i] + (1 - ALFA_SUAVE) * ant[i]
+        return ([round(v, 1) for v in self._suave["servo"]],
+                [round(v, 1) for v in self._suave["adesivo"]])
 
     def _tcp_duplo(self, a, b):
         """TCP a partir dos dois pontos, sem usar o eixo da base."""
@@ -385,6 +439,11 @@ class Visao:
         with self._lock:
             r = dict(self._res)
         saida = {"tcp_raio": self.tcp_raio, "tcp_angulo": self.tcp_angulo, "eixo_base": list(self.eixo_base),
+                 "grade_origem": [round(self.eixo_base[0] + self.grade_offset_x, 1),
+                                  round(self.eixo_base[1] + self.grade_offset_y, 1)],
+                 "grade_offset_x": self.grade_offset_x,
+                 "grade_offset_y": self.grade_offset_y,
+                 "grade_angulo": self.grade_angulo, "grade_escala": self.grade_escala,
                  "ligada": self.ligada, "camera": self.indice_topo,
                  "erro": r["erro"], "placa_ok": r["placa"] is not None,
                  "cabeca_px": r.get("cabeca")}
@@ -394,12 +453,20 @@ class Visao:
         # perfeitamente detectada e desenhada na tela. Quem consome via /api/visao
         # via None e concluia que a visao tinha quebrado.
         # So o erro_mm precisa dos dois - ele E a distancia entre eles.
-        if r["peca"] and r["H"] is not None:
+        # PIXEL nao depende de homografia; so o MILIMETRO depende. Estavam
+        # juntos, e o resultado era uma cascata: peca encostada na placa faz o
+        # contorno dela sair com 5 ou 6 lados em vez de 4, a placa nao e
+        # detectada, e a peca - perfeitamente visivel - sumia junto. Quem
+        # consome via API concluia que a visao inteira tinha caido.
+        if r["peca"]:
             bx, by, bw, bh = r["peca"]
-            Hm = np.array(r["H"])
             saida["peca_px"] = [round(bx + bw / 2.0, 1), round(by + bh / 2.0, 1)]
-            saida["peca_centro_mm"] = self._mm(Hm, (bx + bw / 2, by + bh / 2))
-            saida["peca_mm"] = self._mm(Hm, (bx + bw / 2, by + bh))
+            # base da peca (onde ela toca a mesa) no referencial do ROBO
+            saida["peca_robo"] = self.pixel_para_robo((bx + bw / 2.0, by + bh))
+            if r["H"] is not None:
+                Hm = np.array(r["H"])
+                saida["peca_centro_mm"] = self._mm(Hm, (bx + bw / 2, by + bh / 2))
+                saida["peca_mm"] = self._mm(Hm, (bx + bw / 2, by + bh))
 
         # TCP pelos DOIS pontos quando ambos aparecem - nao depende do eixo da
         # base, entao sobrevive ao braco se deslocar. O polar fica de reserva
@@ -413,12 +480,19 @@ class Visao:
             saida["tcp_origem"] = "dois pontos"
             t = self._tcp_duplo(a, b)
             saida["tcp_px"] = [round(t[0], 1), round(t[1], 1)]
+            saida["tcp_robo"] = self.pixel_para_robo(t)
             saida["tcp_ao_longo"] = self.tcp_ao_longo
             saida["tcp_perp"] = self.tcp_perp
         elif cab:
             saida["tcp_origem"] = "polar (adesivo nao visto)"
             t = self._tcp(cab)
             saida["tcp_px"] = [round(t[0], 1), round(t[1], 1)]
+            saida["tcp_robo"] = self.pixel_para_robo(t)
+        # erro em pixel sempre que os dois aparecem; em mm so com homografia
+        if "tcp_px" in saida and "peca_px" in saida:
+            saida["erro_px"] = round(float(np.hypot(
+                saida["peca_px"][0] - saida["tcp_px"][0],
+                saida["peca_px"][1] - saida["tcp_px"][1])), 1)
         if "tcp_px" in saida and "peca_centro_mm" in saida and r["H"] is not None:
             if True:
                 t_mm = self._mm(np.array(r["H"]), saida["tcp_px"])
@@ -451,22 +525,37 @@ class Visao:
             return frame
         with self._lock:
             r = dict(self._res)
-        if r["placa"] is None:
-            cv2.putText(frame, "placa 87mm nao detectada", (14, 30),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.7, (60, 60, 255), 2)
-            return frame
+        sem_placa = r["placa"] is None
+        if sem_placa:
+            cv2.putText(frame, "placa 87mm nao detectada - sem milimetros,",
+                        (14, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (60, 60, 255), 2)
+            cv2.putText(frame, "mas peca e TCP continuam em pixel",
+                        (14, 48), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (60, 60, 255), 2)
 
-        cantos = np.array(r["placa"], dtype=np.float32)
         H = np.array(r["H"], dtype=np.float32) if r["H"] is not None else None
-        cv2.polylines(frame, [cantos.astype(int)], True, COR_PLACA, 2)
-        for i, c in enumerate(cantos):
-            cv2.circle(frame, (int(c[0]), int(c[1])), 5, COR_PLACA, -1)
+        if not sem_placa:
+            cantos = np.array(r["placa"], dtype=np.float32)
+            cv2.polylines(frame, [cantos.astype(int)], True, COR_PLACA, 2)
+            for c in cantos:
+                cv2.circle(frame, (int(c[0]), int(c[1])), 5, COR_PLACA, -1)
+            if H is not None and self.grade_escala is None:
+                self._grade(frame, H)
+                cv2.putText(frame, "placa MINDERA 87mm = referencia do plano",
+                            (int(cantos[:, 0].min()), int(cantos[:, 1].min()) - 10),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.5, COR_PLACA, 1)
 
-        if H is not None:
-            self._grade(frame, H)
-            cv2.putText(frame, "placa MINDERA 87mm = referencia do plano",
-                        (int(cantos[:, 0].min()), int(cantos[:, 1].min()) - 10),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.5, COR_PLACA, 1)
+        self._grade_ik(frame)
+
+        # EIXO DA BASE desenhado: e um ponto VIRTUAL, calculado por varredura
+        # de arco, e foi o numero que mais envelheceu nesta bancada - o braco
+        # se deslocou duas vezes numa sessao e levou o eixo junto, sem nada na
+        # tela denunciando. Desenhado, basta olhar: se a cruz nao estiver sobre
+        # o parafuso central do robo, a calibracao caducou.
+        ex, ey = int(self.eixo_base[0]), int(self.eixo_base[1])
+        cv2.drawMarker(frame, (ex, ey), COR_EIXO, cv2.MARKER_TILTED_CROSS, 20, 2)
+        cv2.circle(frame, (ex, ey), 7, COR_EIXO, 1)
+        cv2.putText(frame, "eixo da base (calculado)", (ex + 14, ey + 5),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.45, COR_EIXO, 1)
 
         cab = r.get("cabeca")
         dupla = r.get("dupla")
@@ -498,6 +587,11 @@ class Visao:
                         cv2.FONT_HERSHEY_SIMPLEX, 0.5, COR_TCP, 2)
             cv2.putText(frame, "TCP por 2 pontos", (tp[0] + 15, tp[1] + 10),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.4, COR_DUPLA, 1)
+            cv2.line(frame, (ex, ey), tp, COR_EIXO, 1, cv2.LINE_AA)
+            raio = ((tp[0] - ex) ** 2 + (tp[1] - ey) ** 2) ** 0.5
+            mx, my = (ex + tp[0]) // 2, (ey + tp[1]) // 2
+            cv2.putText(frame, f"r={raio:.0f}px", (mx + 6, my),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.42, COR_EIXO, 1)
         elif cab:
             cp = (int(cab[0]), int(cab[1]))
             cv2.circle(frame, cp, 10, COR_CABECA, 2)
@@ -544,6 +638,73 @@ class Visao:
                     cv2.putText(frame, f"{d:.0f} mm", (meio[0] + 6, meio[1] - 6),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 220, 220), 1)
         return frame
+
+    def pixel_para_robo(self, p):
+        """Pixel -> (x, y) em mm no referencial do ROBO, pela grade ajustada.
+
+        A grade era so desenho: bonita e inutil, porque ninguem a lia na hora
+        de converter. Aqui ela vira a ponte de verdade - e como o operador a
+        alinha no olho contra as marcas de 100mm do papel, a conversao para de
+        herdar o erro do modelo (elos, ancoras, escala) e passa a depender so
+        do que se ve.
+        """
+        if self.eixo_base is None:
+            return None
+        a = np.radians(self.grade_angulo)
+        ux = np.array([np.cos(a), np.sin(a)])
+        uy = np.array([-ux[1], ux[0]])
+        d = np.array([p[0] - (self.eixo_base[0] + self.grade_offset_x),
+                      p[1] - (self.eixo_base[1] + self.grade_offset_y)], dtype=float)
+        return [round(float(d @ ux) * self.grade_escala, 1),
+                round(float(d @ uy) * self.grade_escala, 1)]
+
+    def _grade_ik(self, frame, passo=25, xs=(0, 225), ys=(-100, 175)):
+        """Grade X,Y da CINEMATICA projetada no chao.
+
+        Nao e o mundo real: e o mundo que o modelo acredita. Desenhada por
+        cima da mesa, ela deixa visivel o que antes so aparecia como erro de
+        movimento - se as linhas nao caem onde deveriam, a calibracao esta
+        mentindo, e da para ver antes de mandar o braco.
+        """
+        # ANCORADA no eixo da base (o ponto rosa). A origem da cinematica E o
+        # eixo de rotacao, por definicao - entao ela nao e parametro livre:
+        # deriva de onde o eixo foi medido. Sobram angulo e escala para ajuste.
+        if self.eixo_base is None:
+            return
+        origem = (self.eixo_base[0] + self.grade_offset_x,
+                  self.eixo_base[1] + self.grade_offset_y)
+        a = np.radians(self.grade_angulo)
+        ux = np.array([np.cos(a), np.sin(a)])
+        uy = np.array([-ux[1], ux[0]])
+        M = np.zeros((3, 2))
+        M[0] = ux / self.grade_escala      # 1mm em X -> pixels
+        M[1] = uy / self.grade_escala
+        M[2] = np.array(origem, dtype=np.float64)
+        h, w = frame.shape[:2]
+
+        def px(x, y):
+            p = np.array([x, y, 1.0]) @ M
+            return int(round(p[0])), int(round(p[1]))
+
+        for x in range(xs[0], xs[1] + 1, passo):
+            cv2.line(frame, px(x, ys[0]), px(x, ys[1]), COR_GRADE_IK, 1, cv2.LINE_AA)
+        for y in range(ys[0], ys[1] + 1, passo):
+            cv2.line(frame, px(xs[0], y), px(xs[1], y), COR_GRADE_IK, 1, cv2.LINE_AA)
+        # eixos e origem do modelo
+        o = px(0, 0)
+        cv2.circle(frame, o, 8, COR_GRADE_IK, 2)
+        cv2.putText(frame, "(0,0) da cinematica", (o[0] + 12, o[1] + 4),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.45, COR_GRADE_IK, 1)
+        cv2.arrowedLine(frame, o, px(100, 0), COR_GRADE_IK, 2, tipLength=0.08)
+        cv2.putText(frame, "+X", px(108, 0), cv2.FONT_HERSHEY_SIMPLEX, 0.6, COR_GRADE_IK, 2)
+        cv2.arrowedLine(frame, o, px(0, 100), COR_GRADE_IK, 2, tipLength=0.08)
+        cv2.putText(frame, "+Y", px(0, 112), cv2.FONT_HERSHEY_SIMPLEX, 0.6, COR_GRADE_IK, 2)
+        for x in range(xs[0], xs[1] + 1, 50):
+            for y in range(ys[0], ys[1] + 1, 50):
+                p = px(x, y)
+                if 0 <= p[0] < w and 0 <= p[1] < h:
+                    cv2.putText(frame, f"{x},{y}", (p[0] + 3, p[1] - 3),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.32, COR_GRADE_IK, 1)
 
     def _grade(self, frame, H):
         """Grade de 1cm no plano da mesa, projetada de volta na imagem.

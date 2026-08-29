@@ -738,6 +738,16 @@ def criar_app(link, cams):
                 v.eixo_base = [float(ex), float(ey)]
             except Exception:
                 return jsonify({"ok": False, "erro": "eixo_base invalido"}), 400
+        # coeficientes do TCP por dois pontos: fracoes do vetor servo->adesivo,
+        # ajustaveis ao vivo para acertar no olho sem reiniciar o servidor
+        for chave in ("tcp_ao_longo", "tcp_perp", "grade_angulo", "grade_escala",
+                      "grade_offset_x", "grade_offset_y"):
+            if chave in d:
+                try:
+                    setattr(v, chave, float(d[chave]))
+                except Exception:
+                    return jsonify({"ok": False, "erro": f"{chave} invalido"}), 400
+
         return jsonify(v.estado())
 
     @app.get("/api/cameras")
@@ -1228,8 +1238,17 @@ def main():
             v.tcp_raio = float(cfg_v["tcp_raio"])
         if "tcp_angulo" in cfg_v:
             v.tcp_angulo = float(cfg_v["tcp_angulo"])
+        for chave in ("tcp_ao_longo", "tcp_perp"):
+            if chave in cfg_v:
+                setattr(v, chave, float(cfg_v[chave]))
+        for chave in ("grade_angulo", "grade_escala",
+                      "grade_offset_x", "grade_offset_y"):
+            if chave in cfg_v:
+                setattr(v, chave, float(cfg_v[chave]))
         print(f"-- calibracao do TCP: eixo={v.eixo_base} raio={v.tcp_raio} "
-              f"angulo={v.tcp_angulo}")
+              f"angulo={v.tcp_angulo} ao_longo={v.tcp_ao_longo} perp={v.tcp_perp:.3f}")
+        print(f"-- grade: offset=({v.grade_offset_x},{v.grade_offset_y})px "
+              f"angulo={v.grade_angulo} escala={v.grade_escala} mm/px")
     except Exception as exc:
         print(f"-- calibracao do TCP: nao carregada ({exc})")
 

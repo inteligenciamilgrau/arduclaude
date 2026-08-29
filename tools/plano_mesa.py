@@ -32,7 +32,11 @@ import cv2
 import numpy as np
 
 LADO_MM = 87.0
-ROI_PADRAO = (480, 170, 820, 460)   # onde a placa costuma estar
+# A placa foi reposicionada e passou a ocupar x 687..909; o recorte antigo ia
+# so ate x=820, entao um pedaco dela ficava de fora e o detector - que exige o
+# quadrado INTEIRO - desistia. Sintoma enganoso: a peca tambem sumia, porque
+# ela depende da homografia, que depende da placa.
+ROI_PADRAO = (640, 150, 960, 430)   # onde a placa costuma estar
 
 
 def acha_placa(img, roi=ROI_PADRAO, verboso=False):

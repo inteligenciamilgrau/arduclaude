@@ -235,6 +235,18 @@
     .avisoCin.ok  { border-left-color: var(--ok);   color: var(--texto); }
     .avisoCin.err { border-left-color: var(--erro); color: #ffb3ad; }
     .avisoCin .quando { color: var(--fraco); font-size: 11px; margin-left: 6px; }
+    .cg { margin-bottom: 10px; }
+    .cg .cabeca { display: flex; justify-content: space-between; align-items: baseline;
+                  font-size: 12px; margin-bottom: 3px; }
+    .cg .cabeca b { font-weight: 600; }
+    .cg .val { font-family: ui-monospace, Consolas, monospace; color: var(--azul); }
+    .cg .fila { display: flex; gap: 7px; align-items: center; }
+    .cg input[type=range] { flex: 1; }
+    .cg input[type=number] { width: 76px; background: var(--bg); color: var(--texto);
+                             border: 1px solid var(--borda); border-radius: 5px;
+                             padding: 4px 6px; font-size: 12px;
+                             font-family: ui-monospace, Consolas, monospace; }
+    .cg .dica { color: var(--fraco); font-size: 10.5px; margin-top: 2px; }
     .linhaConn { display: flex; gap: 6px; align-items: center; }
     .linhaConn select { flex: 1; min-width: 0; }
     .linhaConn button { background: var(--bg); color: var(--texto);
@@ -351,6 +363,17 @@
           seguidos sem mexer grava o mesmo pulso para ângulos diferentes, e a
           escala sai zero.</div>
         <div id="refs"></div>
+      </div>
+    </div>
+
+    <div class="painel">
+      <h2>Grade da cinemática</h2>
+      <div class="corpo">
+        <div class="obs">A grade amarela é o mundo que o modelo <b>acredita</b>.
+          A origem fica presa ao ponto rosa (eixo da base) e o offset só a
+          empurra a partir dali. Acerte contra as marcas de 100mm do papel.</div>
+        <div id="ctrlGrade"></div>
+        <div class="avisoCin" id="gradeAviso"></div>
       </div>
     </div>
 
@@ -1008,6 +1031,69 @@ document.getElementById('btnIr').onclick = async () => {
     : '<b>recusado:</b> ' + r.erro, r.ok);
   setTimeout(carregarCinematica, 1200);
 };
+
+// ---- grade da cinematica ----
+const CTRL_GRADE = [
+  { k: 'grade_offset_x', rot: 'offset X',  min: -400, max: 400, passo: 1,
+    dica: 'empurra a origem no eixo horizontal da imagem (px)' },
+  { k: 'grade_offset_y', rot: 'offset Y',  min: -400, max: 400, passo: 1,
+    dica: 'empurra a origem no eixo vertical da imagem (px)' },
+  { k: 'grade_angulo',   rot: 'rotação',   min: -180, max: 180, passo: 0.5,
+    dica: 'direção do +X no quadro (graus)' },
+  { k: 'grade_escala',   rot: 'escala',    min: 0.15, max: 0.90, passo: 0.002,
+    dica: 'mm por pixel — maior deixa a grade mais larga' },
+];
+let gradeMontada = false;
+
+async function mandarGrade(k, v) {
+  const r = await (await fetch('/api/visao', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ [k]: v }),
+  })).json();
+  const el = document.getElementById('gradeAviso');
+  el.className = 'avisoCin mostra ok';
+  el.innerHTML = `origem <b>${r.grade_origem ? r.grade_origem.join(', ') : '—'}</b> · ` +
+    `rotação ${r.grade_angulo}° · escala ${r.grade_escala} mm/px` +
+    `<span class="quando">${new Date().toLocaleTimeString('pt-BR')}</span>`;
+}
+
+async function carregarGrade() {
+  let d;
+  try { d = await (await fetch('/api/visao')).json(); } catch { return; }
+  const box = document.getElementById('ctrlGrade');
+  if (!gradeMontada) {
+    box.innerHTML = '';
+    CTRL_GRADE.forEach(c => {
+      const div = document.createElement('div');
+      div.className = 'cg';
+      div.innerHTML =
+        `<div class="cabeca"><b>${c.rot}</b><span class="val" id="v-${c.k}">—</span></div>` +
+        `<div class="fila">` +
+        `<input type="range" id="r-${c.k}" min="${c.min}" max="${c.max}" step="${c.passo}">` +
+        `<input type="number" id="n-${c.k}" min="${c.min}" max="${c.max}" step="${c.passo}">` +
+        `</div><div class="dica">${c.dica}</div>`;
+      box.appendChild(div);
+      const r = div.querySelector(`#r-${c.k}`), n = div.querySelector(`#n-${c.k}`);
+      const mostra = v => { document.getElementById(`v-${c.k}`).textContent = v; };
+      r.oninput = () => { n.value = r.value; mostra(r.value); };
+      r.onchange = () => mandarGrade(c.k, parseFloat(r.value));
+      n.onchange = () => { r.value = n.value; mostra(n.value); mandarGrade(c.k, parseFloat(n.value)); };
+    });
+    gradeMontada = true;
+  }
+  CTRL_GRADE.forEach(c => {
+    const v = d[c.k];
+    if (v === undefined || v === null) return;
+    const r = document.getElementById(`r-${c.k}`), n = document.getElementById(`n-${c.k}`);
+    if (document.activeElement !== r && document.activeElement !== n) {
+      r.value = v; n.value = v;
+      document.getElementById(`v-${c.k}`).textContent = v;
+    }
+  });
+}
+
+carregarGrade();
+setInterval(carregarGrade, 3000);
 
 // ---- conexao serial ----
 function avisarConn(texto, ok) {

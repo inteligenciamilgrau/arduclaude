@@ -53,7 +53,7 @@ SOI, EOI = b"\xff\xd8\xff", b"\xff\xd9"
 # o mapa nao liga para o NOME da junta, so para qual canal move o que.
 CANAL = {"base": 15, "ombro": 13, "cotovelo": 14, "garra": 12}
 JUNTAS = ("base", "ombro", "cotovelo")
-LIMITE = {"base": (1500, 2100), "ombro": (1400, 2050), "cotovelo": (1000, 1800)}
+LIMITE = {"base": (1440, 2100), "ombro": (1400, 2050), "cotovelo": (1000, 1800)}
 
 ROI_CAM1 = (380, 250, 950, 650)
 AZUL_MIN, AZUL_MAX = np.array([100, 90, 30]), np.array([135, 255, 255])

@@ -57,7 +57,27 @@
       "11 pontos de 1550 a 2050us, residuo 0.70 grau, instabilidade do centro",
       "1.2%, 10.53 us/grau. O braco se deslocou DUAS vezes na mesma sessao",
       "(19px e 17.8px) - vale recalibrar no inicio de cada sessao ou sempre",
-      "que ele bater em alguma coisa."
+      "que ele bater em alguma coisa.",
+      "",
+      "TCP POR DOIS PONTOS (substitui o polar). Servo azul da garra e adesivo",
+      "Intel colado nela: dois pontos dao ORIENTACAO medida a cada quadro, em vez",
+      "de emprestada do eixo da base - que se deslocou duas vezes numa sessao e",
+      "levou o TCP junto. Os coeficientes sao fracoes do vetor servo->adesivo,",
+      "portanto adimensionais: sobrevivem ao braco andar, a base girar e a camera",
+      "mudar de zoom.",
+      "",
+      "O triangulo servo-adesivo-TCP e EQUILATERO (0.5 e -sqrt(3)/2). Foi palpite",
+      "do dono da bancada e bateu: pecas cortadas a laser com furacao simetrica",
+      "produzem esse tipo de regularidade. Os tres lados deram 86.7px iguais.",
+      "",
+      "O polar (tcp_raio/tcp_angulo) continua como RESERVA para quando o adesivo",
+      "estiver escondido; a sobreposicao diz na tela qual dos dois esta em uso.",
+      "",
+      "robo_para_pixel_z0: leva coordenada do ROBO (x,y em mm, plano z=0) para",
+      "pixel da camera de cima. Medido com o proprio TCP em duas alturas (95 e",
+      "55mm) e extrapolado ate o chao. Serve para DESENHAR o mundo que a",
+      "cinematica acredita, por cima do mundo real - onde os dois nao coincidem,",
+      "aparece na tela em vez de virar um movimento errado."
     ],
     "camera": 1,
     "eixo_base": [
@@ -65,6 +85,13 @@
       539.7
     ],
     "tcp_raio": 69.9,
-    "tcp_angulo": 37.0
+    "tcp_angulo": 37.0,
+    "tcp_ao_longo": 0.5,
+    "tcp_perp": -0.8660254037844386,
+    "_grade_como": "Grade da cinematica ANCORADA no eixo da base (ponto rosa): a origem do modelo E o eixo de rotacao, por definicao, entao nao e parametro livre. Angulo e escala sao ajustados A MAO contra o que se ve, porque a versao automatica derivava tudo do eixo + pose de repouso + escala do modelo e herdava o erro de todos eles - a ultima da fila acumula.",
+    "grade_angulo": -53.0,
+    "grade_escala": 0.48,
+    "grade_offset_x": 7.0,
+    "grade_offset_y": 14.0
   }
 }
