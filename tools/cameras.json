@@ -86,12 +86,14 @@
     ],
     "tcp_raio": 69.9,
     "tcp_angulo": 37.0,
-    "tcp_ao_longo": 0.5,
-    "tcp_perp": -0.8660254037844386,
+    "tcp_ao_longo": 0.8578,
+    "tcp_perp": -0.9283,
     "_grade_como": "Grade da cinematica ANCORADA no eixo da base (ponto rosa): a origem do modelo E o eixo de rotacao, por definicao, entao nao e parametro livre. Angulo e escala sao ajustados A MAO contra o que se ve, porque a versao automatica derivava tudo do eixo + pose de repouso + escala do modelo e herdava o erro de todos eles - a ultima da fila acumula.",
     "grade_angulo": -53.0,
     "grade_escala": 0.48,
     "grade_offset_x": 7.0,
-    "grade_offset_y": 14.0
+    "grade_offset_y": 14.0,
+    "dist_dupla_calibrada": 72.0,
+    "nota_marcadores": "Dois marcadores azuis IGUAIS, um de cada lado do eixo do braco. O adesivo metalizado da Intel saiu: ele cintilava (0.52px de desvio contra 0.05px destes) e sumia em certas poses, derrubando o TCP para a definicao polar em silencio. Os papeis A/B nao sao mais decididos por brilho e sim por geometria - ver _papeis em visao.py."
   }
 }

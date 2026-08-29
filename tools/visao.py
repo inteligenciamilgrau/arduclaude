@@ -31,13 +31,15 @@ import plano_mesa
 # estreita exclui os verdes puros da bancada (sapo, elastico da base).
 VERDE_MIN = np.array([40, 60, 40])
 VERDE_MAX = np.array([100, 255, 255])
-PECA_AREA = (150, 1500)
+PECA_AREA = (150, 9000)   # teto subido: a peca nova da 5361 (a antiga dava ~1000)
 # Recorte da area util. Sem ele o filtro de verde pega o sapo de pelucia, o
 # cobertor e a tralha da bancada - ja aconteceu, e a sobreposicao mostrou o
 # erro na hora, marcando "peca" em cima do cobertor.
-PECA_ROI = (400, 300, 900, 640)
+PECA_ROI = (500, 140, 1050, 560)   # revisto depois que a camera mudou de posicao
+# quadros sem confirmacao apos os quais peca_px deixa de ser publicada
+VALIDADE_PECA_QUADROS = 3
 # topo da peca: 14mm reais, ~40px de caixa nesta vista
-LADO_ESPERADO_PX = 42.0
+LADO_ESPERADO_PX = 97.0   # carretel verde grande; a peca antiga media 42
 
 COR_PLACA = (0, 200, 255)
 COR_GRADE = (120, 190, 110)
@@ -80,8 +82,22 @@ ALFA_SUAVE = 0.45
 # Ajustavel em /api/visao como qualquer outra calibracao.
 # Triangulo EQUILATERO: 0.5 ao longo, -sqrt(3)/2 na perpendicular. Palpite do
 # dono da bancada, confirmado - os tres lados deram 86.7px iguais.
-TCP_AO_LONGO_PADRAO = 0.5
-TCP_PERPENDICULAR_PADRAO = -0.8660254037844386
+COR_EIXO_BOCA = (255, 130, 255)   # eixo de aproximacao da garra
+TCP_AO_LONGO_PADRAO = 0.8578
+TCP_PERPENDICULAR_PADRAO = -0.9283  # ajustado no olho pelo dono da bancada
+# Distancia servo<->adesivo no momento em que os coeficientes acima foram
+# calibrados. O triangulo e rigido, entao essa distancia so muda se o adesivo
+# SE MOVEU - e ai a calibracao caducou. Nesta bancada ele se soltou e a
+# distancia passou de 86.7 para 126.6px, invalidando os coeficientes sem que
+# nada avisasse. Guardar a assinatura transforma isso em aviso na tela.
+DIST_DUPLA_CALIBRADA = 72.0
+DIST_DUPLA_TOLERANCIA = 20.0
+# A distancia entre os dois marcadores NAO e constante: ela cresce com a
+# altura da garra, por perspectiva. Medido nesta bancada: 65.4px em z=26 e
+# 80.1px em z=115, subindo suave. Um valor unico com tolerancia apertada
+# acusaria descalibracao so por o braco ter subido. A faixa larga ainda
+# pega o que interessa - a deteccao pular para outro azul da cena, que
+# deslocava a distancia em ~30px de um quadro para o outro.
 # O topo do recorte era 250, e com o braco alto (a pose de ENTREGA sobre o
 # pote) a cabeca subia acima dele: o TCP simplesmente sumia do /api/visao.
 # Pior que sumir, ele congelava a leitura anterior para quem lia em laco -
@@ -331,7 +347,7 @@ class Visao:
         # polar, nao dos dois pontos. Conferir tcp_origem faz parte da medida.
         m = cv2.erode(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)))
         cont, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        servo = adesivo = None
+        pontos = []
         for k in sorted(cont, key=cv2.contourArea, reverse=True):
             if cv2.contourArea(k) < PONTO_AREA_MIN:
                 break
@@ -340,15 +356,15 @@ class Visao:
                 continue
             msk = np.zeros(m.shape, np.uint8)
             cv2.drawContours(msk, [k], -1, 255, -1)
-            v = float(np.median(hsv[:, :, 2][msk > 0]))
-            p = [round(x0 + mm["m10"] / mm["m00"], 1), round(y0 + mm["m01"] / mm["m00"], 1)]
-            if v >= ADESIVO_V_MIN and adesivo is None:
-                adesivo = p
-            elif v <= SERVO_V_MAX and servo is None:
-                servo = p
-            if servo and adesivo:
+            pontos.append(([round(x0 + mm["m10"] / mm["m00"], 1),
+                            round(y0 + mm["m01"] / mm["m00"], 1)],
+                           float(np.median(hsv[:, :, 2][msk > 0]))))
+            if len(pontos) == 2:
                 break
-        if not (servo and adesivo):
+        if len(pontos) < 2:
+            return None
+        servo, adesivo = self._papeis(pontos)
+        if servo is None:
             return None
         # Triangulo RIGIDO: os tres pontos estao parafusados na mesma peca,
         # entao a distancia servo<->adesivo so pode variar DEVAGAR, acompanhando
@@ -373,6 +389,63 @@ class Visao:
                     ant[i] = ALFA_SUAVE * ponto[i] + (1 - ALFA_SUAVE) * ant[i]
         return ([round(v, 1) for v in self._suave["servo"]],
                 [round(v, 1) for v in self._suave["adesivo"]])
+
+    def _papeis(self, pontos):
+        """Quem e o ponto A (servo) e quem e o B (adesivo), dados os dois blobs.
+
+        Isso era decidido por BRILHO - escuro=servo, claro=adesivo - e
+        funcionava enquanto os marcadores eram FISICAMENTE diferentes: um corpo
+        de servo azul escuro e um adesivo metalizado claro. Com dois marcadores
+        IGUAIS o criterio morre: os dois medem V~70, os dois caem em 'servo', o
+        par nunca fecha e o TCP cai no polar sem avisar - foi exatamente o que
+        aconteceu quando o adesivo da Intel foi trocado por um segundo ponto
+        azul igual ao primeiro.
+
+        Geometria separa sem depender de aparencia. Os dois marcadores estao
+        montados um de cada lado do eixo do braco, entao o SINAL do afastamento
+        perpendicular a esse eixo e fixo pela montagem - e sobrevive a rotacao
+        da base, que gira os dois juntos. Distancia ate a base nao serviria:
+        medida aqui, os dois ficam a 236 e 233px, praticamente empatados.
+        """
+        (p1, v1), (p2, v2) = pontos
+        if self.eixo_base is not None:
+            c = np.array([(p1[0] + p2[0]) / 2.0, (p1[1] + p2[1]) / 2.0])
+            u = c - np.array(self.eixo_base, dtype=float)
+            n = float(np.linalg.norm(u))
+            if n > 1e-6:
+                u = u / n
+                perp = np.array([-u[1], u[0]])
+                s1 = float((np.array(p1, dtype=float) - c) @ perp)
+                return (p1, p2) if s1 < 0 else (p2, p1)
+        # sem eixo conhecido nao da para usar geometria: volta ao brilho
+        if v1 >= ADESIVO_V_MIN and v2 <= SERVO_V_MAX:
+            return p2, p1
+        if v2 >= ADESIVO_V_MIN and v1 <= SERVO_V_MAX:
+            return p1, p2
+        return None, None
+
+    def _eixo_boca(self, a, b):
+        """(origem, direcao) do eixo de aproximacao da garra.
+
+        Origem no PONTO MEDIO dos dois marcadores e direcao PERPENDICULAR ao
+        segmento entre eles - os dois ficam um de cada lado da garra, entao a
+        reta que os liga atravessa a boca e a normal dela e para onde a boca
+        aponta. Eu usava (TCP - marcador A), que nao e nem uma coisa nem outra:
+        saia enviesada para o lado do marcador A e mentia sobre o alinhamento.
+
+        O sinal da normal vem do proprio TCP, que foi calibrado no vao entre as
+        pincas: das duas normais possiveis, a valida e a que aponta para ele.
+        """
+        mx, my = (a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0
+        vx, vy = b[0] - a[0], b[1] - a[1]
+        n = (vx * vx + vy * vy) ** 0.5
+        if n < 1e-6:
+            return None
+        ux, uy = -vy / n, vx / n
+        t = self._tcp_duplo(a, b)
+        if (t[0] - mx) * ux + (t[1] - my) * uy < 0:
+            ux, uy = -ux, -uy
+        return (mx, my), (ux, uy)
 
     def _tcp_duplo(self, a, b):
         """TCP a partir dos dois pontos, sem usar o eixo da base."""
@@ -433,6 +506,16 @@ class Visao:
         pos = self.rastro.atualiza(candidatos)
         if pos is None or self.rastro.caixa is None:
             return None
+        # Nao publicar posicao que nenhum candidato confirmou ha varios quadros.
+        # O rastreador segura a trava ate 'paciencia' quadros para conseguir
+        # reancorar, mas quem consome nao distingue memoria de medida. Quando a
+        # peca CAIU de lado ela parou de passar no teste de circularidade (0.27
+        # contra 0.30) e o sistema seguiu publicando a ultima posicao com cara
+        # de leitura boa: deu peca_robo (18.6, 11.4), dentro da propria base do
+        # robo, e provavelmente foi ela nos saltos de 261px do laco visual.
+        # Memoria velha e pior que ausencia - ausencia pelo menos para o laco.
+        if self.rastro.perdidos > VALIDADE_PECA_QUADROS:
+            return None
         return self.rastro.caixa
 
     def estado(self):
@@ -481,6 +564,13 @@ class Visao:
             t = self._tcp_duplo(a, b)
             saida["tcp_px"] = [round(t[0], 1), round(t[1], 1)]
             saida["tcp_robo"] = self.pixel_para_robo(t)
+            dist = float(np.hypot(b[0] - a[0], b[1] - a[1]))
+            saida["dist_dupla"] = round(dist, 1)
+            if abs(dist - DIST_DUPLA_CALIBRADA) > DIST_DUPLA_TOLERANCIA:
+                saida["tcp_suspeito"] = (
+                    f"adesivo a {dist:.0f}px do servo, calibrado com "
+                    f"{DIST_DUPLA_CALIBRADA:.0f}px - o adesivo se moveu e os "
+                    f"coeficientes do TCP nao valem mais")
             saida["tcp_ao_longo"] = self.tcp_ao_longo
             saida["tcp_perp"] = self.tcp_perp
         elif cab:
@@ -558,6 +648,14 @@ class Visao:
                     cv2.FONT_HERSHEY_SIMPLEX, 0.45, COR_EIXO, 1)
 
         cab = r.get("cabeca")
+        # centro da peca calculado ANTES do bloco do TCP: o eixo da boca precisa
+        # dele para mostrar o afastamento lateral, mas a peca so e desenhada
+        # depois. Centro, e nao a base: e na altura do centro que as pincas
+        # abracam o objeto.
+        peca_centro = None
+        if r["peca"]:
+            _bx, _by, _bw, _bh = r["peca"]
+            peca_centro = (_bx + _bw / 2.0, _by + _bh / 2.0)
         dupla = r.get("dupla")
         tcp = None
         if dupla:
@@ -587,6 +685,41 @@ class Visao:
                         cv2.FONT_HERSHEY_SIMPLEX, 0.5, COR_TCP, 2)
             cv2.putText(frame, "TCP por 2 pontos", (tp[0] + 15, tp[1] + 10),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.4, COR_DUPLA, 1)
+            # EIXO DA BOCA: a reta que sai da garra para a frente. E ela que
+            # diz se ja esta alinhado - o que precisa zerar nao e a distancia
+            # ate a peca e sim o afastamento LATERAL dela em relacao a este
+            # eixo. Zerado o lateral, o resto e so avancar em linha reta, e
+            # avancar num sentido so nao paga folga (que custa ~10mm a cada
+            # inversao). Sem a reta desenhada eu ficava perseguindo a distancia
+            # total, que mistura as duas coisas.
+            eu = self._eixo_boca(a, b)
+            if eu is not None:
+                (ox, oy), (ux, uy) = eu
+                cv2.circle(frame, (int(ox), int(oy)), 4, COR_EIXO_BOCA, -1)
+                p1 = (int(ox - ux * 30), int(oy - uy * 30))
+                p2 = (int(ox + ux * 250), int(oy + uy * 250))
+                cv2.line(frame, p1, p2, COR_EIXO_BOCA, 1, cv2.LINE_AA)
+                cv2.putText(frame, "eixo da boca", (p2[0] + 6, p2[1] + 4),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.42, COR_EIXO_BOCA, 1,
+                            cv2.LINE_AA)
+                if peca_centro is not None:
+                    dx = peca_centro[0] - ox
+                    dy = peca_centro[1] - oy
+                    lado = dx * (-uy) + dy * ux          # o que precisa zerar
+                    frente = dx * ux + dy * uy           # o que so precisa avancar
+                    pe = (int(ox + ux * frente), int(oy + uy * frente))
+                    cv2.line(frame, pe, (int(peca_centro[0]), int(peca_centro[1])),
+                             COR_EIXO_BOCA, 2, cv2.LINE_AA)
+                    cv2.putText(frame, f"lado {lado:+.0f}px", (pe[0] + 8, pe[1] - 8),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 3, cv2.LINE_AA)
+                    cv2.putText(frame, f"lado {lado:+.0f}px", (pe[0] + 8, pe[1] - 8),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.5, COR_EIXO_BOCA, 1,
+                                cv2.LINE_AA)
+                    cv2.putText(frame, f"frente {frente:.0f}px", (pe[0] + 8, pe[1] + 14),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 3, cv2.LINE_AA)
+                    cv2.putText(frame, f"frente {frente:.0f}px", (pe[0] + 8, pe[1] + 14),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.5, COR_EIXO_BOCA, 1,
+                                cv2.LINE_AA)
             cv2.line(frame, (ex, ey), tp, COR_EIXO, 1, cv2.LINE_AA)
             raio = ((tp[0] - ex) ** 2 + (tp[1] - ey) ** 2) ** 0.5
             mx, my = (ex + tp[0]) // 2, (ey + tp[1]) // 2
@@ -614,12 +747,17 @@ class Visao:
             cv2.drawMarker(frame, base, COR_PECA, cv2.MARKER_CROSS, 16, 2)
             if H is not None:
                 x, y = self._mm(H, base)
-                cv2.putText(frame, f"peca base ({x:.0f}, {y:.0f}) mm",
-                            (bx - 30, by + bh + 22),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.55, COR_TEXTO, 2)
-                cv2.putText(frame, f"peca base ({x:.0f}, {y:.0f}) mm",
-                            (bx - 30, by + bh + 22),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.55, COR_PECA, 1)
+                # Halo com espessura IMPAR em relacao ao texto (3 contra 1), nao
+                # 2 contra 1: o traco cresce para os dois lados, entao uma
+                # diferenca de 1 sobra meio pixel de um lado so e o texto
+                # aparece torto dentro do proprio contorno. Mesmo par usado
+                # logo abaixo no texto dos milimetros, que sai alinhado.
+                txt = f"peca base ({x:.0f}, {y:.0f}) mm"
+                org = (bx - 30, by + bh + 22)
+                cv2.putText(frame, txt, org, cv2.FONT_HERSHEY_SIMPLEX, 0.55,
+                            COR_TEXTO, 3, cv2.LINE_AA)
+                cv2.putText(frame, txt, org, cv2.FONT_HERSHEY_SIMPLEX, 0.55,
+                            COR_PECA, 1, cv2.LINE_AA)
             # O que precisa ir a zero e a distancia TCP <-> CENTRO da peca.
             # Centro, e nao a base dela: o TCP fica na altura em que as pincas
             # abracam o objeto, nao no ponto em que ele toca a mesa.

@@ -99,7 +99,7 @@
     "garra": {
       "canal": 12,
       "calibrado": true,
-      "min_us": 1500,
+      "min_us": 1900,
       "max_us": 2500,
       "centro_us": 2000,
       "aberto_us": 2100,
@@ -129,7 +129,16 @@
       "histerese_deg": 14,
       "fechamento_parcial": "intencional",
       "invertido": true,
-      "nota_inversao": "Servo de barriga para baixo; mais us FECHA a pinca. Nao entra na cinematica - a garra e ferramenta, e a conversao pulso<->abertura ja trata essa inversao em abertura_para_pulso()."
+      "nota_inversao": "Servo de barriga para baixo; mais us FECHA a pinca. Nao entra na cinematica - a garra e ferramenta, e a conversao pulso<->abertura ja trata essa inversao em abertura_para_pulso().",
+      "nota_batente_abertura": "Piso subido de 1500 para 1900. Comandar 1800 travou o servo contra o batente de ABERTURA e a corrente derrubou o trilho: a placa reiniciou, todos os canais ficaram soltos e o braco desabou sobre a mesa. Medido pela camera: de 2000 para 1900 mudaram 14549px (mandibula abrindo, normal); de 2000 para 1800, 201394px - um quarto do quadro, que e o braco caindo, nao a garra. O batente esta entre 1900 e 1800; 1900 fica do lado seguro. O teto de 2500 ja era conhecido como fechamento total, e o dono da bancada avisou que apertar demais tambem reseta - a faixa util e estreita dos dois lados.",
+      "aperto": {
+        "us_alem_do_contato": 150,
+        "nota": "Detectar o contato NAO basta para segurar. Medido com o carretel de 33mm: contato acusado em 2175us (a peca se move ~2px na imagem); fechar +50 (2225) escorregou na subida, duas vezes; +150 (2325) segurou o transporte inteiro ate z=138 com a separacao peca-TCP estavel em 8..14px. O dono da bancada chamou de 'abraco de urso' - e o nome esta certo, encostar nao e agarrar. 2325 fica a 175us do fechamento total e nao derrubou a placa."
+      },
+      "abertura_util": {
+        "us": 1950,
+        "nota": "1900 e o piso seguro; 1950 deixa margem e ja passa em volta de 33mm."
+      }
     }
   },
   "escala_servo": {
@@ -228,7 +237,27 @@
       }
     },
     "_sobre_referencias": "Poses de referencia definidas A OLHO pelo operador na interface. Uma delas chegou a ser gravada por acidente durante um restart, com o valor que o script tinha parqueado - foi apagada. Cada referencia so vale se o braco estava DE FATO na pose descrita quando o botao foi clicado.",
-    "_sobre_poses": "Pedi originalmente tres poses de referencia: repouso, ombro horizontal e antebraco para baixo. As duas ultimas sao INALCANCAVEIS nesta montagem - o ombro tem 53.8 graus de curso e o cotovelo ~45, longe dos 90 que aquelas poses exigiriam. Com us_por_grau ja medido em todas as juntas, uma unica pose de referencia basta: ela ancora o angulo e a escala faz o resto."
+    "_sobre_poses": "Pedi originalmente tres poses de referencia: repouso, ombro horizontal e antebraco para baixo. As duas ultimas sao INALCANCAVEIS nesta montagem - o ombro tem 53.8 graus de curso e o cotovelo ~45, longe dos 90 que aquelas poses exigiriam. Com us_por_grau ja medido em todas as juntas, uma unica pose de referencia basta: ela ancora o angulo e a escala faz o resto.",
+    "folga_cartesiana": {
+      "reversao_mm": 10.0,
+      "corrida_minima_mm": 25.0,
+      "medido_em": "2026-08-29, camera 1, TCP por dois marcadores azuis (desvio 0.05px)",
+      "tabela": {
+        "5mm": {
+          "mesmo_sentido": 4.5,
+          "invertendo": 0.6
+        },
+        "10mm": {
+          "mesmo_sentido": 10.1,
+          "invertendo": 1.3
+        },
+        "20mm": {
+          "mesmo_sentido": 18.8,
+          "invertendo": 9.9
+        }
+      },
+      "nota": "Passo no MESMO sentido e fiel ate ~2mm. INVERTER o sentido custa ~10mm de curso comandado: mandar 10mm para tras rende 1.3mm reais. Por isso todo posicionamento fino precisa de corrida: recuar 25mm alem do alvo e avancar ate ele, para que o trecho final seja todo no mesmo sentido. O recuo de 9mm que eu usava era MENOR que a folga - o 'chego sempre pelo mesmo lado' nunca acontecia, e as convergencias de 0.7mm que eu reportava vinham depois de correcoes que o motor nao executou."
+    }
   },
   "intertravamento": {
     "regra": "no maximo UMA de {ombro, cotovelo} acima do limiar",

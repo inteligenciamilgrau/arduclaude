@@ -74,6 +74,22 @@ def pose():
     return {j: int(s[str(CANAL[j])]) for j in JUNTAS if str(CANAL[j]) in s}
 
 
+def fonte_estavel(n=6, espera=0.2):
+    """A origem do TCP e a MESMA em todas as leituras?
+
+    A reserva polar entrega um ponto DIFERENTE do TCP por dois pontos. Se o
+    adesivo aparece e some, o sistema alterna entre as duas definicoes e o
+    alvo pula ~60px - medido aqui: os dois pontos oscilavam 0.7px cada, e o
+    TCP resultante 30.6px, so por causa da troca. Para um laco, referencia que
+    troca de definicao e pior que referencia ausente.
+    """
+    fontes = set()
+    for _ in range(n):
+        fontes.add(visao().get("tcp_origem"))
+        time.sleep(espera)
+    return (len(fontes) == 1), fontes
+
+
 def mediana(campo, n=7, espera=0.2):
     """Mediana de n leituras: o adesivo do TCP oscila ~1px mesmo parado."""
     vs = []
@@ -142,6 +158,19 @@ def main():
         print("TCP nao visivel; nao da para medir nem alinhar.")
         return 1
     print(f"TCP por: {d.get('tcp_origem', '?')}")
+
+    estavel, fontes = fonte_estavel()
+    if not estavel:
+        nomes = sorted(str(f) for f in fontes)
+        print(f"\nTCP alternando entre {nomes}.")
+        print("  Cada uma da um ponto diferente; o laco perseguiria um alvo que")
+        print("  pula. Prenda o adesivo ou ajuste a iluminacao antes de alinhar.")
+        return 3
+    suspeito = visao().get("tcp_suspeito")
+    if suspeito:
+        print(f"\n{suspeito}")
+        print("  Recalibre tcp_ao_longo/tcp_perp antes de confiar no alinhamento.")
+        return 4
 
     A, J = mede_jacobiana(cfg)
     if A is None:

@@ -463,6 +463,7 @@ async function poll() {
    fica congelado ate um tempo depois de soltar - o suficiente para o
    comando que acabou de sair ir e voltar. */
 const mexendo = new Set();
+const mapaValorSlider = {};   // nome -> (us) => valor na escala do slider
 
 document.addEventListener('pointerdown', e => {
   const el = e.target;
@@ -480,8 +481,11 @@ function espelhaServos(servos) {
     const canal = mapaCanais[nome];
     const us = servos[canal];
     if (us === undefined) return;              // canal solto: nao mexe
-    if (+sl.value === us) return;
-    sl.value = us;
+    const conv = mapaValorSlider[nome];
+    const valor = conv ? conv(us) : us;        // garra: us -> graus de abertura
+    if (!Number.isFinite(valor)) return;
+    if (Math.abs(+sl.value - valor) < 0.51) return;
+    sl.value = valor;
     const lbl = $('#v-' + nome);
     if (lbl) lbl.textContent = us + 'µs';
   });
@@ -632,6 +636,12 @@ async function carregarJuntas() {
   const box = $('#servos');
   box.innerHTML = '';
 
+  // nome -> como converter us em valor DO SLIDER daquela junta. A garra e a
+  // excecao: o slider dela e em GRAUS de abertura, nao em us. Sem isso o
+  // espelho escrevia 2100 num controle que vai ate 68, ele saturava no
+  // extremo, e o valor escolhido sumia logo apos ser aplicado.
+  Object.keys(mapaValorSlider).forEach(k => delete mapaValorSlider[k]);
+
   // nome -> canal, para o espelho traduzir o que a placa reporta por canal
   Object.keys(mapaCanais).forEach(k => delete mapaCanais[k]);
   Object.entries(d.juntas || {}).forEach(([nome, j]) => { mapaCanais[nome] = j.canal; });
@@ -661,6 +671,9 @@ async function carregarJuntas() {
         ? +(j.limite_fechado_deg ?? pulsoParaAngulo(+j.max_us)) : null;
       const limiteAberto = ehGarra
         ? +(j.limite_aberto_deg ?? pulsoParaAngulo(+j.min_us)) : null;
+      mapaValorSlider[nome] = ehGarra
+        ? (us => Math.max(limiteFechado, Math.min(limiteAberto, pulsoParaAngulo(us))))
+        : (us => us);
       const pulsoCentroGarra = ehGarra ? +j.centro_us : null;
       const aberturaCentro = ehGarra
         ? Math.round(Math.max(limiteFechado,
