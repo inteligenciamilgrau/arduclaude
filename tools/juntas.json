@@ -41,39 +41,21 @@
         "raio_px": 583.1,
         "camera": "de frente, foco 0, exposicao -5"
       },
-      "us_por_grau": 10.65
+      "us_por_grau": 10.65,
+      "invertido": true,
+      "nota_inversao": "O servo da base esta montado de BARRIGA PARA CIMA, entao mais us gira para o lado contrario do que a convencao de angulo espera. Invertido aqui, no software, em vez de espalhar sinal negativo pelo codigo."
     },
     "ombro": {
-      "canal": 14,
-      "calibrado": true,
-      "min_us": 1500,
-      "max_us": 1900,
-      "centro_us": 1700,
-      "servo": "MG90S",
-      "curso_esperado_us": 989,
-      "nota": "MEDIDO: de 1500 a 1900us a garra percorre uma DIAGONAL RETA - sobe 150.5px e recua 32.6px, ou seja 12.8 graus fora da vertical. Nao sobe reto.\nPOR QUE: o paralelogramo do MeArm mantem a garra sempre na horizontal. Essa compensacao e o que faz o conjunto se deslocar na diagonal - e tambem o que impede a garra de descrever arco em torno do eixo do ombro. Por isso o metodo de circulo que funcionou na base falha aqui (instabilidade do centro 95.3% do raio, contra 10.8% na base).\nCONSEQUENCIA: comandando servo a servo NAO da para subir reto. Isso exige coordenar ombro e cotovelo juntos, ou seja, cinematica inversa - que e passo posterior.\nPARA MEDIR O ANGULO da junta: rastrear a BARRA do ombro, que gira de verdade em torno do eixo, e nao a posicao da garra.\nA faixa 1500-1900 foi varrida sem encontrar batente: e limite de cautela, nao mecanico.",
-      "sentido": "mais us = LEVANTA o braco",
-      "limite_por": "faixa varrida em seguranca, nao batente",
-      "px_por_us_vertical": -0.3847,
-      "curso_vertical_px": 150.5,
-      "residuo_px": 3.33,
-      "medido_por": "camera lateral (foco 15, exposicao -4), rastreio do servo azul da garra",
-      "angulo_nao_medido": true,
-      "px_por_us_horizontal": -0.0874,
-      "curso_horizontal_px": 32.6,
-      "desvio_da_vertical_graus": 12.8
-    },
-    "cotovelo": {
       "canal": 13,
       "calibrado": true,
-      "min_us": 1500,
-      "max_us": 1900,
-      "centro_us": 1700,
+      "min_us": 1100,
+      "max_us": 2000,
+      "centro_us": 1450,
       "servo": "MG90S",
       "curso_esperado_us": 1112,
       "nota": "Diferente do ombro, o cotovelo produz arco BEM CONDICIONADO: instabilidade do centro 6.3% do raio (o ombro deu 95.3%), residuo 0.47 grau. O paralelogramo TRANSLADA a garra quando o ombro move, mas a CARREGA em volta quando o cotovelo gira - por isso o metodo funciona aqui e falha la.\nRESSALVA: o centro do arco caiu em (419, 469), sobre a mesa - nao e uma articulacao fisica, e o centro efetivo do caminho produzido pela ligacao. Equiparar essa taxa angular ao eixo do servo assume relacao proxima de 1:1, o que a concordancia com a base apoia mas nao prova.\nFOLGA observada: reverter o sentido come cerca de 50us antes de a garra responder. Aproxime sempre pelo mesmo lado.",
       "sentido": "mais us = ESTENDE o braco para fora (garra afasta da base)",
-      "limite_por": "faixa varrida em seguranca, nao batente",
+      "limite_por": "BATENTE testado a mao na bancada",
       "us_por_grau": 11.16,
       "curso_medido_graus": 35.8,
       "residuo_graus": 0.47,
@@ -83,7 +65,35 @@
         "y": 469.2,
         "raio_px": 275.9
       },
-      "medido_por": "camera lateral (foco 15, exposicao -4), arco do servo azul da garra"
+      "medido_por": "camera lateral (foco 15, exposicao -4), arco do servo azul da garra",
+      "invertido": true,
+      "nota_inversao": "Servo montado virado para a ESQUERDA. Nao deduzi o sinal da montagem e sim do dado: varrendo o canal 13 de 1300 a 1660us, o eixo do cotovelo andou de x=672 para x=534 na camera lateral, ou seja PARA FORA - o braco tomba para a frente e o angulo com o chao DIMINUI. Bate com o campo 'sentido' ja medido: mais us = estende o braco para fora.",
+      "nota_faixa": "Limites testados fisicamente pelo dono da bancada: ombro 1100..1800, cotovelo 1000..1800. Eu tinha aberto para 2200/2150 baseado em 'o que a sessao usou', que estava ACIMA do batente - as duas juntas travavam la em cima e derrubavam o trilho V+. A antiga 'zona proibida' (os dois acima de 1850) nao era acoplamento entre juntas: era so os dois passando do batente."
+    },
+    "cotovelo": {
+      "canal": 14,
+      "calibrado": true,
+      "min_us": 1000,
+      "max_us": 2000,
+      "centro_us": 1500,
+      "servo": "MG90S",
+      "curso_esperado_us": 989,
+      "nota": "MEDIDO: de 1500 a 1900us a garra percorre uma DIAGONAL RETA - sobe 150.5px e recua 32.6px, ou seja 12.8 graus fora da vertical. Nao sobe reto.\nPOR QUE: o paralelogramo do MeArm mantem a garra sempre na horizontal. Essa compensacao e o que faz o conjunto se deslocar na diagonal - e tambem o que impede a garra de descrever arco em torno do eixo do ombro. Por isso o metodo de circulo que funcionou na base falha aqui (instabilidade do centro 95.3% do raio, contra 10.8% na base).\nCONSEQUENCIA: comandando servo a servo NAO da para subir reto. Isso exige coordenar ombro e cotovelo juntos, ou seja, cinematica inversa - que e passo posterior.\nPARA MEDIR O ANGULO da junta: rastrear a BARRA do ombro, que gira de verdade em torno do eixo, e nao a posicao da garra.\nA faixa 1500-1900 foi varrida sem encontrar batente: e limite de cautela, nao mecanico.",
+      "sentido": "mais us = LEVANTA o braco",
+      "limite_por": "BATENTE testado a mao na bancada",
+      "px_por_us_vertical": -0.3847,
+      "curso_vertical_px": 150.5,
+      "residuo_px": 3.33,
+      "medido_por": "camera lateral (foco 15, exposicao -4), rastreio do servo azul da garra",
+      "angulo_nao_medido": true,
+      "px_por_us_horizontal": -0.0874,
+      "curso_horizontal_px": 32.6,
+      "desvio_da_vertical_graus": 12.8,
+      "invertido": false,
+      "us_por_grau": 15.0,
+      "us_por_grau_medido_por": "varredura larga do canal 14 (1150..2050us) rastreando a cabeca na camera lateral: o arco ficou bem condicionado (instabilidade do centro 2.3%, residuo 1.91px) e varreu 55.6 graus em 900us. Ajuste de reta deu 14.97 us/grau; arredondado para 15.0. O CENTRO daquele ajuste eu interpretei errado na hora (achei que era o ombro), mas a taxa angular independe disso - e a mesma medida, so o rotulo estava trocado.",
+      "nota_inversao": "Servo montado virado para a DIREITA, espelhado em relacao ao ombro, mas o sentido medido e direto: mais us = LEVANTA o braco, entao o angulo com o chao AUMENTA. Sem inversao.",
+      "nota_faixa": "Limites testados fisicamente pelo dono da bancada: ombro 1100..1800, cotovelo 1000..1800. Eu tinha aberto para 2200/2150 baseado em 'o que a sessao usou', que estava ACIMA do batente - as duas juntas travavam la em cima e derrubavam o trilho V+. A antiga 'zona proibida' (os dois acima de 1850) nao era acoplamento entre juntas: era so os dois passando do batente."
     },
     "garra": {
       "canal": 12,
@@ -116,7 +126,9 @@
       "medido_por": "visao: tools/medir_angulo.py, camera travada (foco 30, exposicao -5)",
       "ponto_morto_us": 2430,
       "histerese_deg": 14,
-      "fechamento_parcial": "intencional"
+      "fechamento_parcial": "intencional",
+      "invertido": true,
+      "nota_inversao": "Servo de barriga para baixo; mais us FECHA a pinca. Nao entra na cinematica - a garra e ferramenta, e a conversao pulso<->abertura ja trata essa inversao em abertura_para_pulso()."
     }
   },
   "escala_servo": {
@@ -204,5 +216,28 @@
       "licao": "Na primeira entrega soltei sobre a BORDA do pote e a peca caiu fora. Foi preciso avancar bem mais - base de 1915 para 1960 e ombro de 1830 para 1900 - ate a garra ficar sobre a BOCA, nao sobre a beirada.",
       "transporte_sem_visao": "O pote e escuro e atrapalha a deteccao. Durante o transporte o movimento foi por POSE, sem realimentacao visual; a visao so voltou a ser usada para conferir o resultado."
     }
+  },
+  "_troca_de_nomes": "ombro e cotovelo estavam trocados: canal 13 e o OMBRO (tomba a barra inteira), canal 14 e o COTOVELO (gira so o antebraco). Verificado por foto. Cada entrada manteve seu canal e suas notas - so o nome mudou de lugar.",
+  "cinematica": {
+    "referencias": {
+      "repouso": {
+        "base": 1880,
+        "ombro": 1450,
+        "cotovelo": 1945
+      }
+    },
+    "_sobre_referencias": "Poses de referencia definidas A OLHO pelo operador na interface. Uma delas chegou a ser gravada por acidente durante um restart, com o valor que o script tinha parqueado - foi apagada. Cada referencia so vale se o braco estava DE FATO na pose descrita quando o botao foi clicado.",
+    "_sobre_poses": "Pedi originalmente tres poses de referencia: repouso, ombro horizontal e antebraco para baixo. As duas ultimas sao INALCANCAVEIS nesta montagem - o ombro tem 53.8 graus de curso e o cotovelo ~45, longe dos 90 que aquelas poses exigiriam. Com us_por_grau ja medido em todas as juntas, uma unica pose de referencia basta: ela ancora o angulo e a escala faz o resto."
+  },
+  "intertravamento": {
+    "regra": "no maximo UMA de {ombro, cotovelo} acima do limiar",
+    "juntas": [
+      "ombro",
+      "cotovelo"
+    ],
+    "limiar_us": 1800,
+    "por_que": "Alto E esticado ao mesmo tempo poe as duas juntas contra o batente juntas. Travadas puxam ~1A cada, o trilho V+ da fonte afunda e os servos ficam moles e zumbindo - de fora parece o driver resetando, mas nao e: o PCA9685 manteve MODE1 e PRESCALE e o Arduino nao reiniciou. So alto, ou so esticado, cada um sozinho vai ate 2000.",
+    "por_que_nao_e_min_max": "Limite por junta e uma CAIXA, e caixa nao expressa 'A ou B, nunca os dois'. Qualquer caixa erra de um dos lados: a estreita proibe poses boas (o cotovelo precisa de 2000 para a pose de calibracao), a larga permite a combinacao que trava. Por isso a restricao mora aqui, acoplada, e nao no min_us/max_us de cada uma.",
+    "sentido": "ombro +us ESTICA para fora, cotovelo +us LEVANTA - ambos medidos na camera lateral"
   }
 }

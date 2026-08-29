@@ -38,7 +38,12 @@ import numpy as np
 BASE = "http://127.0.0.1:5000"
 SOI, EOI = b"\xff\xd8\xff", b"\xff\xd9"
 
-CANAL = {"base": 15, "ombro": 14, "cotovelo": 13, "garra": 12}
+# ATENCAO: canal 13 e o OMBRO e canal 14 e o COTOVELO. A configuracao
+# original tinha os dois trocados. Verificado por foto: mover o 13 tomba
+# a barra inteira (ombro); mover o 14 gira so o antebraco (cotovelo).
+# Nada quebrou ate a cinematica porque tudo aqui e empirico, pose->pixel:
+# o mapa nao liga para o NOME da junta, so para qual canal move o que.
+CANAL = {"base": 15, "ombro": 13, "cotovelo": 14, "garra": 12}
 GARRA_A, GARRA_B = 2100, 2400      # aberta / fechada
 RECUO = 120                        # us abaixo do alvo, para aproximar sempre subindo
 
@@ -65,20 +70,20 @@ CAM2_Y_SEGURO = 430          # com folga confortavel para varrer de lado
 
 GRADE = {
     "base":     [1658, 1758, 1858, 1958],
-    "ombro":    [1250, 1350, 1450],
-    "cotovelo": [1450, 1600, 1750],
+    "ombro":    [1450, 1600, 1750],
+    "cotovelo": [1250, 1350, 1450],
 }
 # Exploracao: com a garra ALTA nao ha o que esbarrar, entao vale varrer a
 # lateral inteira. As poses baixas ficam para a grade conservadora.
 GRADE_AMPLA = {
     "base":     [1558, 1658, 1758, 1858, 1958, 2058],
-    "ombro":    [1500, 1620, 1740],
-    "cotovelo": [1400, 1550, 1700, 1850],
+    "ombro":    [1400, 1550, 1700, 1850],
+    "cotovelo": [1500, 1620, 1740],
 }
 GRADE_RAPIDA = {
     "base":     [1758, 1908],
-    "ombro":    [1300, 1420],
-    "cotovelo": [1500, 1700],
+    "ombro":    [1500, 1700],
+    "cotovelo": [1300, 1420],
 }
 
 

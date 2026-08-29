@@ -766,6 +766,202 @@ def criar_app(link, cams):
             })
         return jsonify(resposta)
 
+    # ---- cinematica: falar em milimetros em vez de microssegundos ----
+    #
+    # As ancoras us<->grau sao definidas A OLHO, com o braco posto na pose e o
+    # botao "definir aqui". Tentei tirar por ajuste de arco na camera e falhou
+    # tres vezes seguidas: arco raso da centro indeterminado, e um dos ajustes
+    # passou na trava estatistica produzindo ancora de 3441us - impossivel, o
+    # servo satura em 2500. Quem esta na bancada ve "a barra esta vertical"
+    # melhor do que esse ajuste conseguia.
+    def _cinematica():
+        import cinematica
+        # rele as escalas do disco a cada chamada: da para corrigir sentido ou
+        # us_por_grau no juntas.json sem reiniciar o servidor
+        cinematica.carrega_calibracao(JUNTAS)
+        cfg = carrega_juntas()
+        cin = cfg.get("cinematica") or {}
+        refs = cin.get("referencias") or {}
+        mapa, faltando, problemas = cinematica.calibra_de_referencias(refs)
+        canais = {n: j["canal"] for n, j in cfg.get("juntas", {}).items()}
+        return cinematica, cfg, refs, mapa, faltando, problemas, canais
+
+    def _us_atuais(canais):
+        # O espelho e chaveado por INT; vira string so na serializacao do JSON.
+        # Comparar com str(canal) devolvia None para tudo, mesmo com o espelho
+        # cheio - e o painel dizia "falta calibrar" quando o que faltava era ler.
+        s = link.servos
+        def le(c):
+            for k in (c, str(c)):
+                if k in s:
+                    return int(s[k])
+            return None
+        return {n: le(c) for n, c in canais.items() if n != "garra"}
+
+    @app.get("/api/cinematica")
+    def api_cinematica():
+        cinematica, cfg, refs, mapa, faltando, problemas, canais = _cinematica()
+        us = _us_atuais(canais)
+        ang = xyz = None
+        if not faltando and all(us.get(j) is not None for j in ("base", "ombro", "cotovelo")):
+            ang = {j: (us[j] - mapa[j][1]) / mapa[j][0] for j in ("base", "ombro", "cotovelo")}
+            x, y, z = cinematica.direta(ang["base"], ang["ombro"], ang["cotovelo"])
+            xyz = {"x": round(x, 1), "y": round(y, 1), "z": round(z, 1)}
+            ang = {k: round(v, 1) for k, v in ang.items()}
+        for nome, guardado in (refs or {}).items():
+            for jn, u in (guardado or {}).items():
+                jc = (cfg.get("juntas") or {}).get(jn) or {}
+                lo, hi = jc.get("min_us"), jc.get("max_us")
+                if lo is not None and not (int(lo) <= u <= int(hi)):
+                    problemas.append(
+                        f"referencia '{nome}': {jn} guardado em {u}us, fora do batente "
+                        f"{lo}..{hi}. Reponha o braco dentro da faixa e grave de novo.")
+        rmin, rmax = cinematica.alcance()
+        return jsonify({
+            "calibrado": not faltando,
+            "faltando": faltando,
+            "problemas": problemas,
+            "us": us,
+            "angulos": ang,
+            "xyz": xyz,
+            "referencias": {n: {"descricao": r["descricao"],
+                                "angulos": r["angulos"],
+                                "us": refs.get(n)}
+                            for n, r in cinematica.REFERENCIAS.items()},
+            "geometria": {"altura_ombro": cinematica.ALTURA_OMBRO,
+                          "braco": cinematica.BRACO,
+                          "antebraco": cinematica.ANTEBRACO,
+                          "ferramenta_fora": cinematica.FERRAMENTA_FORA,
+                          "ferramenta_baixo": cinematica.FERRAMENTA_BAIXO},
+            "alcance_mm": [round(rmin), round(rmax)],
+            "zona_proibida": cfg.get("zona_proibida"),
+        })
+
+    @app.post("/api/cinematica/referencia/<nome>")
+    def api_cinematica_referencia(nome):
+        cinematica, cfg, refs, _, _, _, canais = _cinematica()
+        if nome not in cinematica.REFERENCIAS:
+            return jsonify({"ok": False, "erro": "referencia desconhecida"}), 404
+        us = _us_atuais(canais)
+        alvo = cinematica.REFERENCIAS[nome]["angulos"]
+        guardar = {j: us[j] for j in alvo if us.get(j) is not None}
+        if len(guardar) < len(alvo):
+            # Depois de um restart a placa reinicia (abrir a serial pulsa o DTR)
+            # e o firmware sobe com todos os canais SOLTOS, sem PWM. Ate alguem
+            # mexer um slider nao ha pulso nenhum para ancorar.
+            sem = [j for j in alvo if us.get(j) is None]
+            return jsonify({"ok": False,
+                            "erro": (f"nao sei onde esta: {', '.join(sem)}. "
+                                     "Depois de reiniciar a bancada a placa volta com "
+                                     "os canais soltos - mexa os sliders dessas juntas "
+                                     "uma vez para dar pulso a elas.")}), 400
+        # Um pulso ALEM do batente nao e a pose que se ve: o servo para no
+        # batente e o comando segue maior. Gravar isso como ancora mente sobre
+        # a relacao us<->angulo - foi o que aconteceu com o cotovelo em 1925us
+        # contra um batente de 1800.
+        fora = []
+        for jn, u in guardar.items():
+            lo, hi = int(cfg["juntas"][jn]["min_us"]), int(cfg["juntas"][jn]["max_us"])
+            if not (lo <= u <= hi):
+                fora.append(f"{jn} em {u}us, fora de {lo}..{hi}")
+        if fora:
+            return jsonify({"ok": False,
+                            "erro": ("nao gravo pulso alem do batente (" + "; ".join(fora)
+                                     + "): o servo para no batente e o angulo real nao "
+                                       "e o que o comando diz")}), 400
+        cfg.setdefault("cinematica", {}).setdefault("referencias", {})[nome] = guardar
+        try:
+            salva_juntas(cfg)
+        except Exception as exc:
+            return jsonify({"ok": False, "erro": f"nao consegui gravar: {exc}"}), 500
+        return jsonify({"ok": True, "referencia": nome, "us": guardar})
+
+    @app.post("/api/cinematica/referencia/<nome>/ir")
+    def api_cinematica_referencia_ir(nome):
+        """Leva o braco ate a pose gravada, para o operador CONFERIR de olho.
+
+        Uma ancora que ninguem verifica e so um numero: a primeira calibracao
+        aqui foi gravada com o cotovelo 125us alem do batente e ninguem viu,
+        porque nao havia como voltar aquela pose e olhar.
+        """
+        cinematica, cfg, refs, _, _, _, canais = _cinematica()
+        guardado = (refs or {}).get(nome)
+        if not guardado:
+            return jsonify({"ok": False, "erro": f"referencia '{nome}' nao foi gravada"}), 404
+
+        alvo = {}
+        for jn, u in guardado.items():
+            jc = cfg["juntas"][jn]
+            lo, hi = int(jc["min_us"]), int(jc["max_us"])
+            if not (lo <= u <= hi):
+                return jsonify({"ok": False,
+                                "erro": (f"{jn} guardado em {u}us, fora do batente "
+                                         f"{lo}..{hi} - grave a referencia de novo")}), 400
+            alvo[jn] = int(u)
+
+        if ("ombro" in alvo and "cotovelo" in alvo
+                and not cinematica.pose_segura(alvo["ombro"], alvo["cotovelo"])):
+            return jsonify({"ok": False,
+                            "erro": "a pose gravada viola o intertravamento"}), 400
+
+        # Ordem importa: quem DESCE vai primeiro. Subir os dois de uma vez pode
+        # passar pelo intertravamento no meio do caminho, mesmo com origem e
+        # destino validos.
+        s = link.servos
+        def atual(jn):
+            c = canais[jn]
+            v = s.get(c, s.get(str(c)))
+            return int(v) if v is not None else None
+        descendo = [jn for jn in alvo if (a := atual(jn)) is not None and alvo[jn] < a]
+        subindo = [jn for jn in alvo if jn not in descendo]
+        for grupo in (descendo, subindo):
+            for jn in grupo:
+                link.enviar(f"m {canais[jn]} {alvo[jn]} 900")
+            if grupo:
+                time.sleep(1.1)
+        return jsonify({"ok": True, "referencia": nome, "us": alvo,
+                        "ordem": {"primeiro": descendo, "depois": subindo}})
+
+    @app.post("/api/cinematica/ir")
+    def api_cinematica_ir():
+        d = request.get_json(silent=True) or {}
+        cinematica, cfg, refs, mapa, faltando, problemas, canais = _cinematica()
+        if faltando:
+            return jsonify({"ok": False,
+                            "erro": (("; ".join(problemas)) if problemas
+                                     else f"falta calibrar: {', '.join(faltando)}")}), 400
+        try:
+            x, y, z = float(d["x"]), float(d["y"]), float(d["z"])
+        except (KeyError, TypeError, ValueError):
+            return jsonify({"ok": False, "erro": "x/y/z invalidos"}), 400
+
+        r = cinematica.inversa(x, y, z)
+        if r is None:
+            rmin, rmax = cinematica.alcance()
+            return jsonify({"ok": False,
+                            "erro": f"fora do alcance (raio util {rmin:.0f}..{rmax:.0f}mm)"}), 400
+        ang = dict(zip(("base", "ombro", "cotovelo"), r))
+        pulsos = {j: int(round(ang[j] * mapa[j][0] + mapa[j][1])) for j in ang}
+
+        # limite mecanico de cada junta, o mesmo que o slider respeita
+        for j, u in pulsos.items():
+            jc = cfg["juntas"][j]
+            if not (int(jc["min_us"]) <= u <= int(jc["max_us"])):
+                return jsonify({"ok": False,
+                                "erro": (f"{j} pediria {u}us, fora da faixa segura "
+                                         f"{jc['min_us']}..{jc['max_us']}"),
+                                "angulos": {k: round(v, 1) for k, v in ang.items()}}), 400
+        if not cinematica.pose_segura(pulsos["ombro"], pulsos["cotovelo"]):
+            return jsonify({"ok": False,
+                            "erro": ("ombro e cotovelo altos juntos travam os dois servos "
+                                     "e derrubam o trilho V+ - recusando")}), 400
+
+        ms = int(d.get("ms", 800))
+        for j in ("base", "ombro", "cotovelo"):
+            link.enviar(f"m {canais[j]} {pulsos[j]} {ms}")
+        return jsonify({"ok": True, "us": pulsos,
+                        "angulos": {k: round(v, 1) for k, v in ang.items()}})
+
     @app.post("/api/servo")
     def api_servo():
         d = request.get_json(silent=True) or {}
@@ -787,8 +983,36 @@ def criar_app(link, cams):
         # o limite mecanico e reforcado AQUI tambem, nao so no slider:
         # o navegador pode mandar qualquer coisa, e a madeira nao perdoa
         us = max(int(cfg["min_us"]), min(int(cfg["max_us"]), us))
+
+        # INTERTRAVAMENTO ombro/cotovelo. Cada uma sozinha vai ate 2000; o que
+        # trava o braco e alto E esticado ao mesmo tempo, com as duas contra o
+        # batente puxando ~1A cada e derrubando o trilho V+. Isso e uma
+        # restricao ACOPLADA - min/max por junta e uma caixa, e caixa nao diz
+        # "A ou B, nunca os dois". Vale aqui, no slider, que e por onde se
+        # dirige o braco na mao.
+        travado = None
+        inter = carrega_juntas().get("intertravamento")
+        if inter and nome in inter.get("juntas", []):
+            import cinematica
+            limiar = int(inter.get("limiar_us", 1800))
+            outra = [x for x in inter["juntas"] if x != nome][0]
+            canal_outra = carrega_juntas()["juntas"][outra]["canal"]
+            s = link.servos
+            atual_outra = s.get(canal_outra, s.get(str(canal_outra)))
+            if atual_outra is not None:
+                par = {nome: us, outra: int(atual_outra)}
+                cortado = cinematica.limita_intertravado(
+                    par["ombro"], par["cotovelo"], nome, limiar)
+                if cortado != us:
+                    travado = (f"cortado em {cortado}us: {outra} esta em "
+                               f"{int(atual_outra)}us e so uma das duas pode passar "
+                               f"de {limiar}")
+                    us = cortado
+
         ok = link.enviar(f"s {cfg['canal']} {us}")
         resposta = {"ok": ok, "canal": cfg["canal"], "us": us}
+        if travado:
+            resposta["intertravamento"] = travado
         if nome == "garra" and "aberto_deg" in cfg:
             resposta["abertura_deg"] = round(pulso_para_abertura(cfg, us), 1)
         return jsonify(resposta)

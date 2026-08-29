@@ -46,9 +46,14 @@ import numpy as np
 
 BASE = "http://127.0.0.1:5000"
 SOI, EOI = b"\xff\xd8\xff", b"\xff\xd9"
-CANAL = {"base": 15, "ombro": 14, "cotovelo": 13, "garra": 12}
+# ATENCAO: canal 13 e o OMBRO e canal 14 e o COTOVELO. A configuracao
+# original tinha os dois trocados. Verificado por foto: mover o 13 tomba
+# a barra inteira (ombro); mover o 14 gira so o antebraco (cotovelo).
+# Nada quebrou ate a cinematica porque tudo aqui e empirico, pose->pixel:
+# o mapa nao liga para o NOME da junta, so para qual canal move o que.
+CANAL = {"base": 15, "ombro": 13, "cotovelo": 14, "garra": 12}
 JUNTAS = ("base", "ombro", "cotovelo")
-LIMITE = {"base": (1500, 2100), "ombro": (1000, 1800), "cotovelo": (1400, 2050)}
+LIMITE = {"base": (1500, 2100), "ombro": (1400, 2050), "cotovelo": (1000, 1800)}
 
 ROI_CAM1 = (380, 250, 950, 650)
 AZUL_MIN, AZUL_MAX = np.array([100, 90, 30]), np.array([135, 255, 255])

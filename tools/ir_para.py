@@ -25,7 +25,12 @@ import urllib.request
 import numpy as np
 
 BASE = "http://127.0.0.1:5000"
-CANAL = {"base": 15, "ombro": 14, "cotovelo": 13, "garra": 12}
+# ATENCAO: canal 13 e o OMBRO e canal 14 e o COTOVELO. A configuracao
+# original tinha os dois trocados. Verificado por foto: mover o 13 tomba
+# a barra inteira (ombro); mover o 14 gira so o antebraco (cotovelo).
+# Nada quebrou ate a cinematica porque tudo aqui e empirico, pose->pixel:
+# o mapa nao liga para o NOME da junta, so para qual canal move o que.
+CANAL = {"base": 15, "ombro": 13, "cotovelo": 14, "garra": 12}
 RECUO = 120
 JUNTAS = ("base", "ombro", "cotovelo")
 
@@ -108,7 +113,7 @@ def main():
     print(f"\nrefinado com {len(idx)} vizinhos:")
     print("  pose  " + "  ".join(f"{j}={sug_int[n]}" for n, j in enumerate(JUNTAS)))
 
-    lim = {"base": (1500, 2100), "ombro": (1240, 1800), "cotovelo": (1400, 1900)}
+    lim = {"base": (1500, 2100), "ombro": (1400, 1900), "cotovelo": (1240, 1800)}
     fora = [j for n, j in enumerate(JUNTAS)
             if not (lim[j][0] <= sug_int[n] <= lim[j][1])]
     if fora:

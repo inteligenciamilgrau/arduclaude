@@ -60,16 +60,23 @@ import numpy as np
 
 BASE = "http://127.0.0.1:5000"
 SOI, EOI = b"\xff\xd8\xff", b"\xff\xd9"
-CANAL = {"base": 15, "ombro": 14, "cotovelo": 13, "garra": 12}
+# ATENCAO: canal 13 e o OMBRO e canal 14 e o COTOVELO. A configuracao
+# original tinha os dois trocados. Verificado por foto: mover o 13 tomba
+# a barra inteira (ombro); mover o 14 gira so o antebraco (cotovelo).
+# Nada quebrou ate a cinematica porque tudo aqui e empirico, pose->pixel:
+# o mapa nao liga para o NOME da junta, so para qual canal move o que.
+CANAL = {"base": 15, "ombro": 13, "cotovelo": 14, "garra": 12}
 JUNTAS = ("base", "ombro", "cotovelo")
 # O piso do cotovelo e o que limita ate onde da para compensar: quando ele
 # satura, a subida volta a ser a nao-compensada e a peca escorrega. Medido:
 # com piso 1400 a saturacao chegava em ombro 1600 e a deriva pulava de -6px
 # para +25px dali para cima. 1220 foi verificado na camera lateral com o
 # ombro alto: sem colisao com a estrutura.
-LIMITE = {"base": (1440, 2100), "ombro": (1000, 2100), "cotovelo": (1220, 2250)}
+LIMITE = {"base": (1440, 2100), "ombro": (1220, 2250), "cotovelo": (1000, 2100)}
 
-ROI_CAM2 = (150, 120, 750, 600)
+# y0 era 120 e a cabeca subia acima dele com o ombro alto, derrubando
+# varreduras inteiras por falta de pontos. 40 cobre a altura util.
+ROI_CAM2 = (150, 40, 750, 600)
 AZUL_MIN, AZUL_MAX = np.array([100, 90, 30]), np.array([135, 255, 255])
 
 # Passo pequeno de proposito: o instante critico e o primeiro, quando a peca

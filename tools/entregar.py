@@ -42,8 +42,13 @@ import cv2
 import numpy as np
 
 BASE = "http://127.0.0.1:5000"
-CANAL = {"base": 15, "ombro": 14, "cotovelo": 13, "garra": 12}
-LIMITE = {"base": (1440, 2100), "ombro": (1000, 2100), "cotovelo": (1220, 2250)}
+# ATENCAO: canal 13 e o OMBRO e canal 14 e o COTOVELO. A configuracao
+# original tinha os dois trocados. Verificado por foto: mover o 13 tomba
+# a barra inteira (ombro); mover o 14 gira so o antebraco (cotovelo).
+# Nada quebrou ate a cinematica porque tudo aqui e empirico, pose->pixel:
+# o mapa nao liga para o NOME da junta, so para qual canal move o que.
+CANAL = {"base": 15, "ombro": 13, "cotovelo": 14, "garra": 12}
+LIMITE = {"base": (1440, 2100), "ombro": (1220, 2250), "cotovelo": (1000, 2100)}
 
 # Da calibracao da base: mais us = angulo mais negativo no quadro.
 GRAUS_POR_US = -0.0950   # recalibrado: 10.53 us/grau

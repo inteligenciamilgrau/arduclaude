@@ -207,6 +207,34 @@
     border-radius: 6px; display: none;
   }
   .aviso.mostrar { display: block; }
+    .eixos { border: 1px solid var(--borda); border-radius: 6px; padding: 8px 10px;
+             margin-bottom: 10px; font-size: 12px; line-height: 1.55; }
+    .eixos b { color: var(--texto); }
+    .ex { display: inline-block; min-width: 26px; font-weight: 700;
+          color: var(--accent); font-family: ui-monospace, Consolas, monospace; }
+    .obs { color: var(--fraco); font-size: 12px; margin-top: 6px; line-height: 1.5; }
+    .mono { font-family: ui-monospace, Consolas, monospace; color: var(--azul); }
+    .linhaxyz { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
+    .linhaxyz .rot { min-width: 52px; color: var(--fraco); font-size: 12px; }
+    .linhaxyz input { width: 68px; background: var(--bg); color: var(--texto);
+                      border: 1px solid var(--borda); border-radius: 5px; padding: 5px 6px;
+                      font-family: ui-monospace, Consolas, monospace; }
+    .ref { border-top: 1px solid var(--borda); padding: 8px 0; font-size: 12px; }
+    .ref:first-child { border-top: 0; }
+    .ref .nome { color: var(--accent); font-weight: 700; }
+    .ref .val { font-family: ui-monospace, Consolas, monospace; color: var(--azul); }
+    .ref .vazio { color: var(--fraco); font-style: italic; }
+    .ref .linha { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
+    /* Avisos ficam em campo PROPRIO: o painel se redesenha a cada 1,5s e
+       apagava a mensagem antes de dar tempo de ler. Aqui so muda quando ha
+       uma acao nova. */
+    .avisoCin { margin-top: 8px; padding: 7px 9px; border-radius: 6px;
+                font-size: 12px; line-height: 1.5; display: none;
+                border-left: 3px solid var(--borda); background: #0b0f14; }
+    .avisoCin.mostra { display: block; }
+    .avisoCin.ok  { border-left-color: var(--ok);   color: var(--texto); }
+    .avisoCin.err { border-left-color: var(--erro); color: #ffb3ad; }
+    .avisoCin .quando { color: var(--fraco); font-size: 11px; margin-left: 6px; }
 </style>
 </head>
 <body>
@@ -258,6 +286,47 @@
     <div class="painel">
       <h2>Servos</h2>
       <div class="corpo" id="servos"></div>
+    </div>
+
+    <div class="painel">
+      <h2>Coordenadas (mm)</h2>
+      <div class="corpo">
+        <div class="eixos">
+          <b>Referência</b>, a partir do eixo da base:
+          <div><span class="ex">+X</span> para <b>frente</b> — a direção em que o braço
+            apontava quando você definiu a pose de <i>repouso</i></div>
+          <div><span class="ex">+Y</span> para a <b>esquerda</b> de quem olha do +X</div>
+          <div><span class="ex">+Z</span> para <b>cima</b>, medido do <b>chão</b>
+            (a mesa é z=0, o eixo do ombro fica em z=65)</div>
+          <div class="obs">O ponto controlado é o <b>meio das pinças</b>, não o punho.</div>
+        </div>
+
+        <div class="linhaxyz">
+          <span class="rot">agora</span>
+          <span class="mono" id="xyzAtual">—</span>
+          <button id="btnCopiarXYZ" title="copia a posição atual para os campos abaixo">copiar</button>
+        </div>
+        <div class="linhaxyz">
+          <span class="rot">ir para</span>
+          <input type="number" id="inX" step="1" placeholder="x">
+          <input type="number" id="inY" step="1" placeholder="y">
+          <input type="number" id="inZ" step="1" placeholder="z">
+          <button id="btnIr">ir</button>
+        </div>
+        <div class="obs" id="cinStatus">—</div>
+        <div class="avisoCin" id="cinAviso"></div>
+      </div>
+    </div>
+
+    <div class="painel">
+      <h2>Calibração da cinemática</h2>
+      <div class="corpo">
+        <div class="obs"><b>Reposicione o braço antes de cada uma.</b> O pulso do
+          instante do clique vira a âncora daquele ângulo — clicar os três
+          seguidos sem mexer grava o mesmo pulso para ângulos diferentes, e a
+          escala sai zero.</div>
+        <div id="refs"></div>
+      </div>
     </div>
 
     <div class="painel chat">
@@ -519,7 +588,17 @@ async function carregarJuntas() {
   Object.keys(mapaCanais).forEach(k => delete mapaCanais[k]);
   Object.entries(d.juntas || {}).forEach(([nome, j]) => { mapaCanais[nome] = j.canal; });
 
-  Object.entries(d.juntas || {}).forEach(([nome, j]) => {
+  // ordem FISICA, de baixo para cima no braço — não a ordem do json.
+  // Ler os sliders na mesma sequência em que se olha o robô evita confundir
+  // ombro com cotovelo, que é exatamente o erro que passou despercebido aqui
+  // por um dia inteiro (os dois estavam trocados na configuração).
+  const ordem = ['base', 'ombro', 'cotovelo', 'garra'];
+  const juntasOrdenadas = Object.entries(d.juntas || {}).sort((a, b) => {
+    const ia = ordem.indexOf(a[0]), ib = ordem.indexOf(b[0]);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+  });
+
+  juntasOrdenadas.forEach(([nome, j]) => {
     const div = document.createElement('div');
     div.className = 'junta' + (j.calibrado ? '' : ' naocal');
 
@@ -776,9 +855,140 @@ $('#btnConfigNativa').onclick = async () => {
   setTimeout(() => { b.textContent = antes; carregarControlesCam(); }, 2500);
 };
 
+// ---- cinematica: milimetros em vez de microssegundos ----
+let cinUltimo = null;
+
+// Aviso vai para campo PROPRIO. Antes tudo escrevia em #cinStatus, que o
+// refresh de 1,5s reescrevia - a mensagem de erro aparecia e sumia antes de
+// dar tempo de ler. Aqui so muda quando ha acao nova.
+function avisar(texto, ok) {
+  const el = document.getElementById('cinAviso');
+  const hora = new Date().toLocaleTimeString('pt-BR');
+  el.className = 'avisoCin mostra ' + (ok ? 'ok' : 'err');
+  el.innerHTML = texto + `<span class="quando">${hora}</span>`;
+}
+
+async function carregarCinematica() {
+  let d;
+  // Falhar em SILENCIO aqui e cruel: o html vem do disco e mostra os paineis,
+  // mas as rotas so existem depois de reiniciar o servidor - e sem aviso a
+  // tela fica com campos que nao respondem e nenhum botao de referencia.
+  try {
+    const r = await fetch('/api/cinematica');
+    if (!r.ok) throw new Error('rota ausente');
+    d = await r.json();
+  } catch {
+    document.getElementById('xyzAtual').textContent = '—';
+    document.getElementById('cinStatus').innerHTML =
+      '<b>reinicie a bancada</b> — os painéis já estão aqui, mas as rotas ' +
+      '/api/cinematica só sobem no restart do servidor';
+    document.getElementById('refs').innerHTML =
+      '<div class="obs">os botões aparecem depois do restart</div>';
+    return;
+  }
+  cinUltimo = d;
+
+  const alvo = document.getElementById('xyzAtual');
+  if (d.xyz) {
+    alvo.textContent = `x ${d.xyz.x}   y ${d.xyz.y}   z ${d.xyz.z}`;
+  } else {
+    alvo.textContent = d.calibrado ? 'sem leitura dos servos' : 'falta calibrar';
+  }
+
+  const st = document.getElementById('cinStatus');
+  if (d.problemas && d.problemas.length) {
+    st.innerHTML = d.problemas.map(p => `⚠ ${p}`).join('<br>');
+  } else if (!d.calibrado) {
+    st.innerHTML = `falta definir: <b>${d.faltando.join(', ')}</b> — use o painel abaixo`;
+  } else if (d.angulos) {
+    st.textContent = `base ${d.angulos.base}°  ombro ${d.angulos.ombro}°  ` +
+                     `cotovelo ${d.angulos.cotovelo}°   ·   alcance ` +
+                     `${d.alcance_mm[0]}–${d.alcance_mm[1]}mm de raio`;
+  }
+
+  const box = document.getElementById('refs');
+  box.innerHTML = '';
+  for (const [nome, r] of Object.entries(d.referencias)) {
+    const div = document.createElement('div');
+    div.className = 'ref';
+    const angs = Object.entries(r.angulos).map(([j, a]) => `${j} ${a}°`).join(', ');
+    const guardado = r.us
+      ? `<span class="val">${Object.entries(r.us).map(([j, u]) => `${j}=${u}µs`).join('  ')}</span>`
+      : '<span class="vazio">não definida</span>';
+    div.innerHTML =
+      `<div><span class="nome">${nome}</span> — ${r.descricao}</div>` +
+      `<div class="obs">deveria ser: ${angs}</div>` +
+      `<div class="linha">${guardado}` +
+      `<button data-ref="${nome}">definir aqui</button>` +
+      (r.us ? `<button data-irref="${nome}" title="leva o braço até a pose gravada` +
+              ` para você conferir de olho">ir para</button>` : '') +
+      `</div>`;
+    box.appendChild(div);
+  }
+  // "ir para" existe para CONFERIR: uma ancora que ninguém verifica é só um
+  // número. A primeira calibração aqui foi gravada com o cotovelo 125µs além
+  // do batente e ninguém viu, porque não havia como voltar àquela pose.
+  box.querySelectorAll('button[data-irref]').forEach(b => {
+    b.onclick = async () => {
+      const r = await (await fetch('/api/cinematica/referencia/' + b.dataset.irref + '/ir',
+                                   { method: 'POST' })).json();
+      avisar(r.ok
+        ? `indo para <b>${b.dataset.irref}</b>: ` +
+          Object.entries(r.us).map(([j, u]) => `${j}=${u}µs`).join('  ') +
+          ' — confira se a pose bate com a descrição'
+        : '<b>não consegui ir:</b> ' + r.erro, r.ok);
+    };
+  });
+
+  box.querySelectorAll('button[data-ref]').forEach(b => {
+    b.onclick = async () => {
+      const r = await (await fetch('/api/cinematica/referencia/' + b.dataset.ref,
+                                   { method: 'POST' })).json();
+      avisar(r.ok ? `referência <b>${b.dataset.ref}</b> gravada: ` +
+                    Object.entries(r.us).map(([j, u]) => `${j}=${u}µs`).join('  ')
+                  : r.erro, r.ok);
+      carregarCinematica();
+    };
+  });
+}
+
+document.getElementById('btnCopiarXYZ').onclick = () => {
+  if (!cinUltimo) { avisar('ainda não falei com o servidor — reinicie a bancada', false); return; }
+  if (!cinUltimo.xyz) {
+    avisar(cinUltimo.calibrado
+      ? 'não tenho leitura dos servos: mexa uma junta para a placa reportar a posição'
+      : `não dá para copiar sem calibrar (falta: ${cinUltimo.faltando.join(', ')})`, false);
+    return;
+  }
+  document.getElementById('inX').value = cinUltimo.xyz.x;
+  document.getElementById('inY').value = cinUltimo.xyz.y;
+  document.getElementById('inZ').value = cinUltimo.xyz.z;
+  avisar(`copiado: x ${cinUltimo.xyz.x}  y ${cinUltimo.xyz.y}  z ${cinUltimo.xyz.z}`, true);
+};
+
+document.getElementById('btnIr').onclick = async () => {
+  const corpo = { x: parseFloat(inX.value), y: parseFloat(inY.value), z: parseFloat(inZ.value) };
+  if ([corpo.x, corpo.y, corpo.z].some(isNaN)) {
+    avisar('preencha x, y e z', false);
+    return;
+  }
+  const r = await (await fetch('/api/cinematica/ir', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(corpo),
+  })).json();
+  avisar(r.ok
+    ? `indo para x ${corpo.x} y ${corpo.y} z ${corpo.z} — base ${r.angulos.base}° ` +
+      `ombro ${r.angulos.ombro}° cotovelo ${r.angulos.cotovelo}° ` +
+      `(${r.us.base}/${r.us.ombro}/${r.us.cotovelo}µs)`
+    : '<b>recusado:</b> ' + r.erro, r.ok);
+  setTimeout(carregarCinematica, 1200);
+};
+
 carregarJuntas();
 carregarCameras();
 carregarControlesCam();
+carregarCinematica();
+setInterval(carregarCinematica, 1500);
 poll();
 setInterval(poll, 400);
 // releitura periodica: pega ajuste feito pelo terminal ou pelo driver
