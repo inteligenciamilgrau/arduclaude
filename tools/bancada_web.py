@@ -684,6 +684,29 @@ def criar_app(link, cams):
             return jsonify({"erro": f"camera {idx} nao esta ativa"}), 404
         return _mjpeg(c)
 
+    @app.get("/video/<int:idx>/cru")
+    def video_cru(idx):
+        """Um unico quadro CRU, sem sobreposicao, em JPEG.
+
+        Existe porque toda ferramenta de diagnostico que lia /video media a
+        propria tinta. Aconteceu tres vezes nesta bancada: a sobreposicao
+        desenha a grade em VERDE e o marcador da cabeca em AZUL, e o stream
+        redesenha o ultimo resultado disponivel - entao um detector de verde ou
+        de azul rodando sobre o quadro anotado encontra o desenho da deteccao
+        anterior e conclui que enxergou o objeto. O visao.py ja usava o quadro
+        cru internamente; faltava expor isso para quem mede de fora.
+        """
+        c, _ = _cam(idx)
+        if c is None:
+            return jsonify({"erro": f"camera {idx} nao esta ativa"}), 404
+        quadro = getattr(c, "frame_cru", None)
+        if quadro is None:
+            return jsonify({"erro": "sem quadro cru disponivel ainda"}), 503
+        ok, buf = cv2.imencode(".jpg", quadro, [int(cv2.IMWRITE_JPEG_QUALITY), 92])
+        if not ok:
+            return jsonify({"erro": "falha ao codificar"}), 500
+        return Response(buf.tobytes(), mimetype="image/jpeg")
+
     @app.get("/api/visao")
     def api_visao():
         v = getattr(cams, "visao", None)
