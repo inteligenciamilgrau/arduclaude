@@ -235,6 +235,15 @@
     .avisoCin.ok  { border-left-color: var(--ok);   color: var(--texto); }
     .avisoCin.err { border-left-color: var(--erro); color: #ffb3ad; }
     .avisoCin .quando { color: var(--fraco); font-size: 11px; margin-left: 6px; }
+    .linhaConn { display: flex; gap: 6px; align-items: center; }
+    .linhaConn select { flex: 1; min-width: 0; }
+    .linhaConn button { background: var(--bg); color: var(--texto);
+                        border: 1px solid var(--borda); border-radius: 6px;
+                        padding: 7px 12px; font-size: 12px; cursor: pointer; }
+    .linhaConn button:hover { color: var(--accent); border-color: var(--accent); }
+    .linhaConn button:disabled { opacity: .35; cursor: not-allowed; }
+    #btnPortas { flex: 0 0 auto; padding: 7px 10px; }
+    #btnConectar, #btnDesconectar { flex: 1; }
 </style>
 </head>
 <body>
@@ -268,6 +277,22 @@
   </section>
 
   <section class="direita">
+    <div class="painel">
+      <h2>Conexão</h2>
+      <div class="corpo">
+        <div class="linhaConn">
+          <select id="selPorta" title="portas seriais que o sistema enxerga"></select>
+          <button id="btnPortas" title="procurar portas de novo">↻</button>
+        </div>
+        <div class="linhaConn">
+          <button id="btnConectar">conectar</button>
+          <button id="btnDesconectar">desconectar</button>
+        </div>
+        <div class="obs" id="connStatus">—</div>
+        <div class="avisoCin" id="connAviso"></div>
+      </div>
+    </div>
+
     <div class="painel">
       <h2>LED 13</h2>
       <div class="corpo">
@@ -983,6 +1008,73 @@ document.getElementById('btnIr').onclick = async () => {
     : '<b>recusado:</b> ' + r.erro, r.ok);
   setTimeout(carregarCinematica, 1200);
 };
+
+// ---- conexao serial ----
+function avisarConn(texto, ok) {
+  const el = document.getElementById('connAviso');
+  el.className = 'avisoCin mostra ' + (ok ? 'ok' : 'err');
+  el.innerHTML = texto + `<span class="quando">${new Date().toLocaleTimeString('pt-BR')}</span>`;
+}
+
+async function carregarPortas(manterEscolha = true) {
+  let d;
+  try { d = await (await fetch('/api/portas')).json(); } catch { return; }
+  const sel = document.getElementById('selPorta');
+  const escolhido = manterEscolha && sel.value ? sel.value : d.atual;
+  sel.innerHTML = '';
+  if (!d.portas.length) {
+    const o = document.createElement('option');
+    o.textContent = 'nenhuma porta encontrada';
+    o.value = '';
+    sel.appendChild(o);
+  }
+  d.portas.forEach(p => {
+    const o = document.createElement('option');
+    o.value = p.porta;
+    o.textContent = p.porta + (p.descricao ? ' — ' + p.descricao : '') +
+                    (p.provavel_arduino ? '  ★' : '');
+    sel.appendChild(o);
+  });
+  // a porta em uso pode nao aparecer na lista enquanto esta aberta
+  if (escolhido && ![...sel.options].some(o => o.value === escolhido)) {
+    const o = document.createElement('option');
+    o.value = escolhido; o.textContent = escolhido + ' (em uso)';
+    sel.insertBefore(o, sel.firstChild);
+  }
+  if (escolhido) sel.value = escolhido;
+
+  document.getElementById('connStatus').innerHTML = d.conectado
+    ? `conectado em <b>${d.atual}</b>`
+    : (d.desligado ? 'desconectado — o supervisor não vai reabrir sozinho'
+                   : `sem conexão em <b>${d.atual}</b>` +
+                     (d.erro ? `<br>${d.erro}` : '') +
+                     '<br>tentando reconectar a cada 1,5s');
+  document.getElementById('btnConectar').disabled = d.conectado;
+  document.getElementById('btnDesconectar').disabled = !d.conectado;
+}
+
+document.getElementById('btnPortas').onclick = async () => {
+  await carregarPortas(false);
+  avisarConn('lista de portas atualizada', true);
+};
+document.getElementById('btnConectar').onclick = async () => {
+  const porta = document.getElementById('selPorta').value;
+  if (!porta) { avisarConn('escolha uma porta', false); return; }
+  const r = await (await fetch('/api/conectar', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ porta }),
+  })).json();
+  avisarConn(r.ok ? `conectado em <b>${r.porta}</b>` : '<b>não conectou:</b> ' + r.erro, r.ok);
+  carregarPortas();
+};
+document.getElementById('btnDesconectar').onclick = async () => {
+  const r = await (await fetch('/api/desconectar', { method: 'POST' })).json();
+  avisarConn(`desconectado de <b>${r.porta}</b> — não reabre sozinho`, true);
+  carregarPortas();
+};
+
+carregarPortas();
+setInterval(() => carregarPortas(), 2500);
 
 carregarJuntas();
 carregarCameras();

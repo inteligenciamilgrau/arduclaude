@@ -133,6 +133,72 @@ class LinkSerial:
         self._linhas = deque(maxlen=historico)
         self._seq = 0
         self._parar = threading.Event()
+        # desconexao PEDIDA pelo operador. Sem isso o supervisor reabriria a
+        # porta 1.5s depois e o botao "desconectar" nao teria efeito nenhum -
+        # o mesmo laco que salva de um replug atropelaria a decisao humana.
+        self.desligado = False
+
+    def portas_disponiveis(self):
+        """Portas seriais que o sistema enxerga agora."""
+        try:
+            from serial.tools import list_ports
+        except Exception:
+            return []
+        saida = []
+        for p in list_ports.comports():
+            saida.append({
+                "porta": p.device,
+                "descricao": (p.description or "").strip(),
+                "fabricante": (p.manufacturer or "").strip(),
+                # heuristica simples so para destacar na lista; nao filtra nada
+                "provavel_arduino": any(
+                    t in ((p.description or "") + (p.manufacturer or "")).lower()
+                    for t in ("arduino", "ch340", "ch910", "wch", "usb-serial",
+                              "silicon labs", "cp210", "ftdi")),
+            })
+        return saida
+
+    def desconectar(self):
+        """Fecha a porta e IMPEDE o supervisor de reabrir ate pedirem."""
+        self.desligado = True
+        self.conectado = False
+        if self._ser is not None:
+            try:
+                self._ser.close()
+            except Exception:
+                pass
+            self._ser = None
+        self.servos = {}
+        self.led = None
+        self._registrar("sys", "desconectado a pedido")
+        return True
+
+    def conectar(self, porta=None):
+        """Reabre - opcionalmente em outra porta. Devolve (ok, erro).
+
+        Trocar de porta FECHA a atual e abre a nova. A primeira versao tinha um
+        atalho "se ja estou conectado, devolve ok" que ignorava a porta pedida:
+        conectado num COM Bluetooth, um pedido para COM99 (inexistente) voltava
+        ok=true sem nunca tentar abrir nada. Trocava o rotulo, nao a conexao.
+        """
+        trocando = bool(porta) and porta != self.porta
+        if self.conectado and not trocando:
+            self.desligado = False
+            return True, None
+        if trocando and self._ser is not None:
+            try:
+                self._ser.close()
+            except Exception:
+                pass
+            self._ser = None
+            self.conectado = False
+            self.servos = {}
+            self.led = None
+        if porta:
+            self.porta = porta
+        self.desligado = False
+        ok = self._abrir()
+        return ok, (None if ok else self.erro)
 
     def iniciar(self, prazo=6.0):
         """Sobe o supervisor, que mantem a porta aberta e reconecta sozinho.
@@ -150,7 +216,9 @@ class LinkSerial:
 
     def _loop_supervisor(self):
         while not self._parar.is_set():
-            if not self.conectado:
+            # 'desligado' e desconexao pedida; o supervisor respeita e nao
+            # reabre. Reconectar so por /api/conectar.
+            if not self.conectado and not self.desligado:
                 self._abrir()
             time.sleep(1.5)
 
@@ -164,7 +232,12 @@ class LinkSerial:
             self._ser = None
 
         try:
-            ser = serial.Serial(self.porta, self.baud, timeout=0.2)
+            # write_timeout NAO e opcional: 'timeout' cobre so a LEITURA.
+            # Escrever numa porta que ninguem drena - uma COM Bluetooth sem par,
+            # ou uma placa travada - bloqueia para sempre, e a thread do Flask
+            # que atende o pedido fica presa junto. Medido: um POST /api/conectar
+            # numa COM Bluetooth pendurou os 25s inteiros do timeout do cliente.
+            ser = serial.Serial(self.porta, self.baud, timeout=0.2, write_timeout=1.0)
         except Exception as exc:
             self.erro = f"{exc}"
             return False
@@ -252,6 +325,14 @@ class LinkSerial:
         try:
             self._ser.write((cmd + "\n").encode())
             self._ser.flush()
+        except serial.SerialTimeoutException as exc:
+            # ninguem esta drenando do outro lado. Nao e a mesma coisa que cabo
+            # arrancado, mas tambem nao adianta insistir: sem write_timeout isso
+            # aqui bloquearia para sempre e levaria junto a thread que chamou.
+            self.erro = f"escrita expirou: {exc}"
+            self.conectado = False
+            self._registrar("sys", "escrita expirou - nada respondendo nessa porta")
+            return False
         except Exception as exc:
             self.erro = f"{exc}"
             self.conectado = False
@@ -711,6 +792,30 @@ def criar_app(link, cams):
             return jsonify({"ok": False, "erro": f"camera {idx} nao esta ativa"}), 404
         c.abrir_config_nativa()
         return jsonify({"ok": True, "aviso": "a janela abre na maquina do servidor"})
+
+    # ---- serial: listar portas, conectar, desconectar ----
+    @app.get("/api/portas")
+    def api_portas():
+        return jsonify({
+            "portas": link.portas_disponiveis(),
+            "atual": link.porta,
+            "conectado": link.conectado,
+            "desligado": link.desligado,
+            "erro": link.erro,
+        })
+
+    @app.post("/api/conectar")
+    def api_conectar():
+        d = request.get_json(silent=True) or {}
+        porta = (d.get("porta") or "").strip() or None
+        ok, erro = link.conectar(porta)
+        return (jsonify({"ok": True, "porta": link.porta}) if ok
+                else (jsonify({"ok": False, "porta": link.porta, "erro": erro}), 400))
+
+    @app.post("/api/desconectar")
+    def api_desconectar():
+        link.desconectar()
+        return jsonify({"ok": True, "porta": link.porta})
 
     @app.get("/api/juntas")
     def api_juntas():
